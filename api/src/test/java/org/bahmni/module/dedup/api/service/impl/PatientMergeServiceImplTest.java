@@ -27,9 +27,17 @@ import org.openmrs.MedicationDispense;
 import org.openmrs.Obs;
 import org.openmrs.Order;
 import org.openmrs.OrderType;
+import org.openmrs.Location;
 import org.openmrs.Patient;
+import org.openmrs.PatientIdentifier;
+import org.openmrs.PatientIdentifierType;
+import org.openmrs.Person;
 import org.openmrs.PatientProgram;
+import org.openmrs.PersonAddress;
+import org.openmrs.PersonAttribute;
 import org.openmrs.PersonName;
+import org.openmrs.Relationship;
+import org.openmrs.RelationshipType;
 import org.openmrs.User;
 import org.openmrs.Visit;
 import org.openmrs.api.APIException;
@@ -47,6 +55,7 @@ import org.openmrs.person.PersonMergeLogData;
 import org.openmrs.serialization.SerializationException;
 import org.openmrs.serialization.SimpleXStreamSerializer;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
+import org.openmrs.util.OpenmrsConstants;
 import org.openmrs.util.OpenmrsUtil;
 import org.openmrs.util.PrivilegeConstants;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,15 +63,21 @@ import org.springframework.beans.factory.annotation.Autowired;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Calendar;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Date;
+import java.util.GregorianCalendar;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.openmrs.util.AddressMatcher.containsAddress;
+import static org.openmrs.util.NameMatcher.containsFullName;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -79,6 +94,10 @@ class PatientMergeServiceImplTest extends BaseModuleContextSensitiveTest {
 	private static final String PATIENT_MERGE_OBS_WITH_GROUP_MEMBER = "org/openmrs/api/include/PatientServiceTest-mergePatientWithExistingObsHavingGroupMember.xml";
 	
 	private static final String MEDICATION_DISPENSE_XML = "org/openmrs/api/include/MedicationDispenseServiceTest-initialData.xml";
+	
+	private static final String PATIENT_RELATIONSHIPS_XML = "org/openmrs/api/include/PersonServiceTest-createRelationship.xml";
+	
+	private static final String USERS_WHO_ARE_PATIENTS_XML = "org/openmrs/api/include/PatientServiceTest-usersWhoArePatients.xml";
 	
 	private static final String[] MERGE_PRIVILEGES = { PrivilegeConstants.EDIT_PATIENTS, PrivilegeConstants.DELETE_PATIENTS,
 	        PrivilegeConstants.EDIT_PERSONS, PrivilegeConstants.GET_PATIENTS, PrivilegeConstants.GET_CONCEPTS,
@@ -573,6 +592,528 @@ class PatientMergeServiceImplTest extends BaseModuleContextSensitiveTest {
 		assertEquals(2, updatedPreferredPrograms.size());
 		assertTrue(updatedPreferredPrograms.stream().map(PatientProgram::getUuid).allMatch(programUuids::contains));
 		assertTrue(audit.getPersonMergeLogData().getMovedPrograms().stream().allMatch(programUuids::contains));
+	}
+	
+	@Test
+	void mergePatients_shouldNotCopyOverRelationshipsThatAreOnlyBetweenThePreferredAndNotpreferredPatient()
+	        throws Exception {
+		executeDataSet(PATIENT_RELATIONSHIPS_XML);
+		
+		Patient preferred = Context.getPatientService().getPatient(999);
+		Patient notPreferred = Context.getPatientService().getPatient(2);
+		voidOrders(Collections.singleton(notPreferred));
+		
+		patientMergeService.mergePatients(preferred, notPreferred);
+	}
+	
+	@Test
+	void mergePatients_shouldNotCreateDuplicateRelationships() throws Exception {
+		executeDataSet(PATIENT_RELATIONSHIPS_XML);
+		
+		Patient preferred = Context.getPatientService().getPatient(999);
+		Patient notPreferred = Context.getPatientService().getPatient(2);
+		voidOrders(Collections.singleton(notPreferred));
+		
+		patientMergeService.mergePatients(preferred, notPreferred);
+		
+		List<Relationship> rels = Context.getPersonService().getRelationships(preferred, new Person(1),
+		    new RelationshipType(2));
+		assertEquals(1, rels.size(), "duplicate relationships were not removed");
+	}
+	
+	@Test
+	void mergePatients_shouldVoidAllRelationshipsForNonPreferredPatient() throws Exception {
+		executeDataSet(PATIENT_RELATIONSHIPS_XML);
+		
+		Patient preferred = Context.getPatientService().getPatient(999);
+		Patient notPreferred = Context.getPatientService().getPatient(2);
+		voidOrders(Collections.singleton(notPreferred));
+		
+		patientMergeService.mergePatients(preferred, notPreferred);
+		
+		List<Relationship> rels = Context.getPersonService().getRelationshipsByPerson(notPreferred);
+		assertTrue(rels.isEmpty(), "there should not be any relationships for non preferred");
+	}
+	
+	@Test
+	void mergePatients_shouldAuditCreatedRelationships() throws Exception {
+		executeDataSet(PATIENT_RELATIONSHIPS_XML);
+		Patient preferred = Context.getPatientService().getPatient(7);
+		Patient notPreferred = Context.getPatientService().getPatient(2);
+		voidOrders(Collections.singleton(notPreferred));
+		
+		PersonMergeLog audit = mergeAndRetrieveAudit(preferred, notPreferred);
+		
+		String createdRelationshipUuid = null;
+		List<Relationship> relationships = Context.getPersonService().getRelationshipsByPerson(preferred);
+		for (Relationship r : relationships) {
+			if (r.getPersonB().getId().equals(1) || r.getPersonA().getId().equals(1)) {
+				createdRelationshipUuid = r.getUuid();
+			}
+		}
+		assertNotNull(createdRelationshipUuid,
+		    "expected relationship was not found for the preferred patient after the merge");
+		assertTrue(isValueInList(createdRelationshipUuid, audit.getPersonMergeLogData().getCreatedRelationships()),
+		    "relationship creation not audited");
+	}
+	
+	@Test
+	void mergePatients_shouldAuditVoidedRelationships() throws Exception {
+		executeDataSet(PATIENT_RELATIONSHIPS_XML);
+		Patient preferred = Context.getPatientService().getPatient(999);
+		Patient notPreferred = Context.getPatientService().getPatient(2);
+		voidOrders(Collections.singleton(notPreferred));
+		
+		PersonMergeLog audit = mergeAndRetrieveAudit(preferred, notPreferred);
+		
+		assertTrue(isValueInList(Context.getPersonService().getRelationship(4).getUuid(),
+		    audit.getPersonMergeLogData().getVoidedRelationships()), "relationship voiding not audited");
+	}
+	
+	@Test
+	void mergePatients_shouldNotVoidRelationshipsForSameTypeAndSideWithDifferentRelatives() throws Exception {
+		executeDataSet(PATIENT_RELATIONSHIPS_XML);
+		
+		Patient preferred = Context.getPatientService().getPatient(999);
+		Patient notPreferred = Context.getPatientService().getPatient(2);
+		voidOrders(Collections.singleton(notPreferred));
+		
+		patientMergeService.mergePatients(preferred, notPreferred);
+		
+		List<Relationship> rels = Context.getPersonService().getRelationships(new Person(7), preferred,
+		    new RelationshipType(4));
+		assertEquals(1, rels.size(), "7->999 (type 4) was removed");
+		
+		rels = Context.getPersonService().getRelationships(new Person(7), preferred, new RelationshipType(1));
+		assertEquals(1, rels.size(), "7->999 (type 1) was removed");
+	}
+	
+	@Test
+	void mergePatients_shouldCopyNonvoidedIdentifiersToPreferredPatient() throws Exception {
+		Patient preferred = Context.getPatientService().getPatient(7);
+		Patient notPreferred = Context.getPatientService().getPatient(8);
+		
+		PatientIdentifier nonvoidedPI = null;
+		PatientIdentifier voidedPI = null;
+		
+		for (PatientIdentifier patientIdentifier : notPreferred.getIdentifiers()) {
+			if (patientIdentifier.getIdentifier().equals("7TU-8")) {
+				nonvoidedPI = patientIdentifier;
+			}
+			if (patientIdentifier.getIdentifier().equals("ABC123")) {
+				voidedPI = patientIdentifier;
+			}
+		}
+		
+		patientMergeService.mergePatients(preferred, notPreferred);
+		
+		assertNotNull(nonvoidedPI);
+		assertTrue(containsIdentifier(new ArrayList<>(preferred.getIdentifiers()), nonvoidedPI.getIdentifier()));
+		assertNotNull(voidedPI);
+		assertFalse(containsIdentifier(new ArrayList<>(preferred.getIdentifiers()), voidedPI.getIdentifier()));
+	}
+	
+	@Test
+	void mergePatients_shouldCopyNonvoidedNamesToPreferredPatient() throws Exception {
+		Patient preferred = Context.getPatientService().getPatient(7);
+		Patient notPreferred = Context.getPatientService().getPatient(8);
+		
+		patientMergeService.mergePatients(preferred, notPreferred);
+		
+		boolean found = false;
+		for (PersonName pn : preferred.getNames()) {
+			if (pn.getGivenName().equals("Anet")) {
+				found = true;
+			}
+		}
+		
+		assertTrue(found, "odd, user 7 didn't get user 8's names");
+	}
+	
+	@Test
+	void mergePatients_shouldAuditCreatedIdentifiers() throws Exception {
+		PatientService patientService = Context.getPatientService();
+		Patient preferred = patientService.getPatient(999);
+		
+		Patient notPreferred = patientService.getPatient(2);
+		voidOrders(Collections.singleton(notPreferred));
+		PatientIdentifier patientIdentifier = new PatientIdentifier();
+		patientIdentifier.setIdentifier("123-0");
+		patientIdentifier.setIdentifierType(patientService.getPatientIdentifierType(5));
+		patientIdentifier.setLocation(new Location(1));
+		notPreferred.addIdentifier(patientIdentifier);
+		patientService.savePatient(notPreferred);
+		
+		PersonMergeLog audit = mergeAndRetrieveAudit(preferred, notPreferred);
+		
+		String addedIdentifierUuid = null;
+		preferred = patientService.getPatient(999);
+		for (PatientIdentifier id : preferred.getIdentifiers()) {
+			if (id.getIdentifier().equals(patientIdentifier.getIdentifier())) {
+				addedIdentifierUuid = id.getUuid();
+			}
+		}
+		assertNotNull(addedIdentifierUuid, "expected new identifier was not found in the preferred patient after the merge");
+		assertTrue(isValueInList(addedIdentifierUuid, audit.getPersonMergeLogData().getCreatedIdentifiers()),
+		    "person identifier creation not audited");
+	}
+	
+	@Test
+	void mergePatients_shouldAuditCreatedNames() throws Exception {
+		PatientService patientService = Context.getPatientService();
+		Patient preferred = patientService.getPatient(999);
+		
+		Patient notPreferred = patientService.getPatient(2);
+		voidOrders(Collections.singleton(notPreferred));
+		PersonName name = new PersonName("first1234", "middle", "last1234");
+		notPreferred.addName(name);
+		patientService.savePatient(notPreferred);
+		
+		PersonMergeLog audit = mergeAndRetrieveAudit(preferred, notPreferred);
+		
+		String addedNameUuid = null;
+		preferred = patientService.getPatient(999);
+		for (PersonName n : preferred.getNames()) {
+			if (n.getFullName().equals(name.getFullName())) {
+				addedNameUuid = n.getUuid();
+			}
+		}
+		assertNotNull(addedNameUuid, "expected new name was not found in the preferred patient after the merge");
+		assertTrue(isValueInList(addedNameUuid, audit.getPersonMergeLogData().getCreatedNames()),
+		    "person name creation not audited");
+	}
+	
+	@Test
+	void mergePatients_shouldMaintainSimilarButDifferentNames() throws Exception {
+		executeDataSet(PATIENT_MERGE_XML);
+		Patient preferredPatient = Context.getPatientService().getPatient(10000);
+		Patient nonPreferredPatient = Context.getPatientService().getPatient(10001);
+		
+		patientMergeService.mergePatients(preferredPatient, nonPreferredPatient);
+		Set<PersonName> names = preferredPatient.getNames();
+		
+		if ((PersonName.getFormat()).equals(OpenmrsConstants.PERSON_NAME_FORMAT_LONG)) {
+			assertThat(names, containsFullName("President John Fitzgerald Kennedy Esq."));
+		} else {
+			assertThat(names, containsFullName("John Fitzgerald Kennedy"));
+		}
+	}
+	
+	@Test
+	void mergePatients_shouldNotCopyOverDuplicatePatientIdentifiers() throws Exception {
+		PatientService patientService = Context.getPatientService();
+		List<Location> locations = Context.getLocationService().getAllLocations();
+		assertFalse(locations.isEmpty());
+		PatientIdentifierType patientIdentifierType = patientService.getPatientIdentifierType(5);
+		assertNotNull(patientIdentifierType);
+		
+		Patient preferred = patientService.getPatient(999);
+		PatientIdentifier preferredIdentifier = new PatientIdentifier();
+		preferredIdentifier.setIdentifier("9999-4");
+		preferredIdentifier.setIdentifierType(patientIdentifierType);
+		preferredIdentifier.setLocation(locations.get(0));
+		preferred.addIdentifier(preferredIdentifier);
+		preferred.addName(new PersonName("givenName", "middleName", "familyName"));
+		patientService.savePatient(preferred);
+		
+		Patient notPreferred = patientService.getPatient(7);
+		voidOrders(Collections.singleton(notPreferred));
+		PatientIdentifier nonPreferredIdentifier = new PatientIdentifier();
+		nonPreferredIdentifier.setIdentifier("9999-4");
+		nonPreferredIdentifier.setIdentifierType(patientIdentifierType);
+		nonPreferredIdentifier.setLocation(locations.get(0));
+		notPreferred.addIdentifier(nonPreferredIdentifier);
+		patientService.savePatient(notPreferred);
+		
+		PersonMergeLog audit = mergeAndRetrieveAudit(preferred, notPreferred);
+		
+		assertEquals(notPreferred.getIdentifiers().size() - 1, audit.getPersonMergeLogData().getCreatedIdentifiers().size());
+	}
+	
+	@Test
+	void mergePatients_shouldMergePatientNames() throws Exception {
+		executeDataSet(PATIENT_MERGE_XML);
+		Patient preferred = Context.getPatientService().getPatient(10001);
+		Patient notPreferred = Context.getPatientService().getPatient(10000);
+		
+		patientMergeService.mergePatients(preferred, notPreferred);
+		
+		assertEquals(2, preferred.getAddresses().size());
+	}
+	
+	@Test
+	void mergePatients_shouldCopyNonvoidedAddressesToPreferredPatient() throws Exception {
+		Patient preferred = Context.getPatientService().getPatient(7);
+		Patient notPreferred = Context.getPatientService().getPatient(8);
+		
+		patientMergeService.mergePatients(preferred, notPreferred);
+		
+		boolean found = false;
+		for (PersonAddress pa : preferred.getAddresses()) {
+			if (pa.getCityVillage().equals("Jabali")) {
+				found = true;
+			}
+		}
+		
+		assertTrue(found, "odd, user 7 didn't get user 8's address");
+	}
+	
+	@Test
+	void mergePatients_shouldOnlyMarkAddressesOfPreferredPatientAsPreferred() throws Exception {
+		PatientService patientService = Context.getPatientService();
+		Patient preferred = patientService.getPatient(7);
+		Patient notPreferred = patientService.getPatient(8);
+		
+		preferred.getPersonAddress().setPreferred(true);
+		notPreferred.getPersonAddress().setPreferred(true);
+		
+		patientService.savePatient(preferred);
+		patientService.savePatient(notPreferred);
+		
+		patientMergeService.mergePatients(preferred, notPreferred);
+		
+		assertThat(preferred.getAddresses().size(), is(2));
+		
+		for (PersonAddress pa : preferred.getAddresses()) {
+			if (pa.getCityVillage().equals("Jabali")) {
+				assertFalse(pa.getPreferred());
+			}
+		}
+	}
+	
+	@Test
+	void mergePatients_shouldAuditCreatedAddresses() throws Exception {
+		PatientService patientService = Context.getPatientService();
+		Patient preferred = patientService.getPatient(999);
+		
+		Patient notPreferred = patientService.getPatient(2);
+		voidOrders(Collections.singleton(notPreferred));
+		PersonAddress address = new PersonAddress();
+		address.setAddress1("another address123");
+		address.setAddress2("another address234");
+		address.setCityVillage("another city");
+		address.setCountry("another country");
+		notPreferred.addAddress(address);
+		patientService.savePatient(notPreferred);
+		
+		PersonMergeLog audit = mergeAndRetrieveAudit(preferred, notPreferred);
+		
+		String addedAddressUuid = null;
+		preferred = patientService.getPatient(999);
+		for (PersonAddress a : preferred.getAddresses()) {
+			if (a.getAddress1().equals(address.getAddress1())) {
+				addedAddressUuid = a.getUuid();
+			}
+		}
+		assertNotNull(addedAddressUuid, "expected new address was not found in the preferred patient after the merge");
+		assertTrue(isValueInList(addedAddressUuid, audit.getPersonMergeLogData().getCreatedAddresses()),
+		    "person address creation not audited");
+	}
+	
+	@Test
+	void mergePatients_shouldAuditCreatedAttributes() throws Exception {
+		PatientService patientService = Context.getPatientService();
+		Patient preferred = patientService.getPatient(999);
+		
+		Patient notPreferred = patientService.getPatient(2);
+		voidOrders(Collections.singleton(notPreferred));
+		PersonAttribute attribute = new PersonAttribute(2);
+		attribute.setValue("5089");
+		attribute.setAttributeType(Context.getPersonService().getPersonAttributeType(1));
+		notPreferred.addAttribute(attribute);
+		patientService.savePatient(notPreferred);
+		
+		PersonMergeLog audit = mergeAndRetrieveAudit(preferred, notPreferred);
+		
+		String addedAttributeUuid = null;
+		preferred = patientService.getPatient(999);
+		for (PersonAttribute a : preferred.getAttributes()) {
+			if (a.getValue().equals(attribute.getValue())) {
+				addedAttributeUuid = a.getUuid();
+			}
+		}
+		assertNotNull(addedAttributeUuid, "expected new attribute was not found in the preferred patient after the merge");
+		assertTrue(isValueInList(addedAttributeUuid, audit.getPersonMergeLogData().getCreatedAttributes()),
+		    "person attribute creation not audited");
+	}
+	
+	@Test
+	void mergePatients_shouldMaintainSimilarButDifferentAddresses() throws Exception {
+		executeDataSet(PATIENT_MERGE_XML);
+		Patient preferredPatient = Context.getPatientService().getPatient(10000);
+		Patient nonPreferredPatient = Context.getPatientService().getPatient(10001);
+		
+		patientMergeService.mergePatients(preferredPatient, nonPreferredPatient);
+		Set<PersonAddress> addresses = preferredPatient.getAddresses();
+		
+		assertThat(addresses, containsAddress(
+		    "a1:Apartment ABC, a2:123 fake st, cv:Faketown, sp:null, c:null, cd:null, nc:null, pc:1234, lat:null, long:null"));
+		assertThat(addresses, containsAddress(
+		    "a1:Apartment ABC, a2:123 fake st, cv:Faketown, sp:Fakeland, c:null, cd:null, nc:null, pc:null, lat:null, long:null"));
+	}
+	
+	@Test
+	void mergePatients_shouldAuditPriorCauseOfDeath() throws Exception {
+		PatientService patientService = Context.getPatientService();
+		Patient preferred = patientService.getPatient(999);
+		preferred.setCauseOfDeath(Context.getConceptService().getConcept(3));
+		preferred.setDeathDate(new Date());
+		preferred.setDead(true);
+		preferred.addName(new PersonName("givenName", "middleName", "familyName"));
+		patientService.savePatient(preferred);
+		
+		Patient notPreferred = patientService.getPatient(7);
+		voidOrders(Collections.singleton(notPreferred));
+		PersonMergeLog audit = mergeAndRetrieveAudit(preferred, notPreferred);
+		assertEquals(Context.getConceptService().getConcept(3).getUuid(),
+		    audit.getPersonMergeLogData().getPriorCauseOfDeath(), "prior cause of death was not audited");
+	}
+	
+	@Test
+	void mergePatients_shouldAuditPriorDateOfBirth() throws Exception {
+		PatientService patientService = Context.getPatientService();
+		GregorianCalendar cDate = new GregorianCalendar();
+		cDate.setTime(new Date());
+		cDate.set(Calendar.MILLISECOND, 0);
+		cDate.set(Calendar.YEAR, 2000);
+		Patient preferred = patientService.getPatient(999);
+		preferred.setBirthdate(cDate.getTime());
+		preferred.addName(new PersonName("givenName", "middleName", "familyName"));
+		patientService.savePatient(preferred);
+		
+		Patient notPreferred = patientService.getPatient(7);
+		voidOrders(Collections.singleton(notPreferred));
+		PersonMergeLog audit = mergeAndRetrieveAudit(preferred, notPreferred);
+		assertEquals(cDate.getTime(), audit.getPersonMergeLogData().getPriorDateOfBirth(),
+		    "prior date of birth was not audited");
+	}
+	
+	@Test
+	void mergePatients_shouldAuditPriorDateOfBirthEstimated() throws Exception {
+		PatientService patientService = Context.getPatientService();
+		GregorianCalendar cDate = new GregorianCalendar();
+		cDate.setTime(new Date());
+		cDate.set(Calendar.YEAR, 2000);
+		Patient preferred = patientService.getPatient(999);
+		preferred.setBirthdate(cDate.getTime());
+		preferred.setBirthdateEstimated(true);
+		preferred.addName(new PersonName("givenName", "middleName", "familyName"));
+		patientService.savePatient(preferred);
+		
+		Patient notPreferred = patientService.getPatient(7);
+		voidOrders(Collections.singleton(notPreferred));
+		PersonMergeLog audit = mergeAndRetrieveAudit(preferred, notPreferred);
+		assertTrue(audit.getPersonMergeLogData().isPriorDateOfBirthEstimated(),
+		    "prior estimated date of birth was not audited");
+	}
+	
+	@Test
+	void mergePatients_shouldAuditPriorDateOfDeath() throws Exception {
+		PatientService patientService = Context.getPatientService();
+		GregorianCalendar cDate = new GregorianCalendar();
+		cDate.setTime(new Date());
+		cDate.set(Calendar.MILLISECOND, 0);
+		Patient preferred = patientService.getPatient(999);
+		preferred.setDeathDate(cDate.getTime());
+		preferred.setDead(true);
+		preferred.setCauseOfDeath(Context.getConceptService().getConcept(3));
+		preferred.addName(new PersonName("givenName", "middleName", "familyName"));
+		patientService.savePatient(preferred);
+		
+		Patient notPreferred = patientService.getPatient(7);
+		voidOrders(Collections.singleton(notPreferred));
+		PersonMergeLog audit = mergeAndRetrieveAudit(preferred, notPreferred);
+		assertEquals(cDate.getTime(), audit.getPersonMergeLogData().getPriorDateOfDeath(),
+		    "prior date of death was not audited");
+	}
+	
+	@Test
+	void mergePatients_shouldAuditPriorDateOfDeathEstimated() throws Exception {
+		PatientService patientService = Context.getPatientService();
+		GregorianCalendar cDate = new GregorianCalendar();
+		cDate.setTime(new Date());
+		Patient preferred = patientService.getPatient(999);
+		preferred.setDeathDate(cDate.getTime());
+		preferred.setDeathdateEstimated(true);
+		preferred.setCauseOfDeath(Context.getConceptService().getConcept(3));
+		preferred.addName(new PersonName("givenName", "middleName", "familyName"));
+		patientService.savePatient(preferred);
+		
+		Patient notPreferred = patientService.getPatient(7);
+		voidOrders(Collections.singleton(notPreferred));
+		PersonMergeLog audit = mergeAndRetrieveAudit(preferred, notPreferred);
+		assertTrue(audit.getPersonMergeLogData().getPriorDateOfDeathEstimated(),
+		    "prior estimated date of death was not audited");
+	}
+	
+	@Test
+	void mergePatients_shouldAuditPriorGender() throws Exception {
+		PatientService patientService = Context.getPatientService();
+		Patient preferred = patientService.getPatient(999);
+		preferred.setGender("M");
+		preferred.addName(new PersonName("givenName", "middleName", "familyName"));
+		patientService.savePatient(preferred);
+		
+		Patient notPreferred = patientService.getPatient(7);
+		voidOrders(Collections.singleton(notPreferred));
+		PersonMergeLog audit = mergeAndRetrieveAudit(preferred, notPreferred);
+		assertEquals("M", audit.getPersonMergeLogData().getPriorGender(), "prior gender was not audited");
+	}
+	
+	@Test
+	void mergePatients_shouldChangeUserRecordsOfNonPreferredPersonToPreferredPerson() throws Exception {
+		executeDataSet(USERS_WHO_ARE_PATIENTS_XML);
+		PatientService patientService = Context.getPatientService();
+		Patient notPreferred = patientService.getPatient(2);
+		voidOrders(Collections.singleton(notPreferred));
+		
+		patientMergeService.mergePatients(patientService.getPatient(6), notPreferred);
+		
+		User user = Context.getUserService().getUser(2);
+		assertEquals(6, user.getPerson().getId().intValue());
+	}
+	
+	@Test
+	void mergePatients_shouldAuditMovedUsers() throws Exception {
+		PatientService patientService = Context.getPatientService();
+		Patient preferred = patientService.getPatient(999);
+		Patient notPreferred = patientService.getPatient(7);
+		voidOrders(Collections.singleton(notPreferred));
+		
+		User user = Context.getUserService().getUser(501);
+		user.setPerson(notPreferred);
+		Context.getUserService().saveUser(user);
+		
+		PersonMergeLog audit = mergeAndRetrieveAudit(preferred, notPreferred);
+		
+		assertTrue(
+		    isValueInList(Context.getUserService().getUser(501).getUuid(), audit.getPersonMergeLogData().getMovedUsers()),
+		    "user association change not audited");
+	}
+	
+	@Test
+	void mergePatients_shouldMergeAllNonPreferredPatientsInTheTheNotPreferredListToPreferredPatient() throws Exception {
+		PatientService patientService = Context.getPatientService();
+		Patient preferred = patientService.getPatient(6);
+		List<Patient> notPreferred = new ArrayList<>();
+		notPreferred.add(patientService.getPatient(7));
+		notPreferred.add(patientService.getPatient(8));
+		voidOrders(notPreferred);
+		
+		patientMergeService.mergePatients(preferred, notPreferred);
+		
+		assertFalse(patientService.getPatient(6).getVoided());
+		assertTrue(patientService.getPatient(7).getVoided());
+		assertTrue(patientService.getPatient(8).getVoided());
+	}
+	
+	private boolean containsIdentifier(List<PatientIdentifier> identifiers, String identifier) {
+		for (PatientIdentifier patientIdentifier : identifiers) {
+			if (patientIdentifier.getIdentifier().equals(identifier)) {
+				return true;
+			}
+		}
+		return false;
 	}
 	
 	private Condition saveCondition(ConditionService conditionService, Patient patient, String nonCoded,

@@ -14,9 +14,15 @@ import org.openmrs.serialization.SerializationException;
 import org.openmrs.util.PrivilegeConstants;
 import org.springframework.security.access.prepost.PreAuthorize;
 
+import java.util.List;
+
 public interface PatientMergeService {
 	
 	@PreAuthorize("hasPermission(#preferred, '" + PrivilegeConstants.EDIT_PATIENTS + "') and hasPermission(#notPreferred, '"
 	        + PrivilegeConstants.EDIT_PATIENTS + "')")
 	void mergePatients(Patient preferred, Patient notPreferred) throws APIException, SerializationException;
+	
+	@PreAuthorize("hasPermission(#preferred, '" + PrivilegeConstants.EDIT_PATIENTS + "') and hasPermission(#notPreferred, '"
+	        + PrivilegeConstants.EDIT_PATIENTS + "')")
+	void mergePatients(Patient preferred, List<Patient> notPreferred) throws APIException, SerializationException;
 }
