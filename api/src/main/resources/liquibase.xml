@@ -74,5 +74,35 @@
                 columnNames="patient_id_a, patient_id_b"
                 constraintName="uq_patient_dup_suppression_pair"/>
     </changeSet>
+    <changeSet id="dedup-2026-11-25-create-merge-moved-record" author="bahmni">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="dedup_merge_moved_record"/>
+            </not>
+        </preConditions>
+        <createTable tableName="dedup_merge_moved_record">
+            <column name="id" type="int" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="merge_log_uuid" type="varchar(38)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="module_id" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="record_uuid" type="varchar(38)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="record_type" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="uuid" type="varchar(38)">
+                <constraints nullable="false" unique="true"/>
+            </column>
+        </createTable>
+        <createIndex indexName="dedup_merge_moved_record_merge_log_uuid_idx" tableName="dedup_merge_moved_record">
+            <column name="merge_log_uuid"/>
+        </createIndex>
+    </changeSet>
 
 </databaseChangeLog>

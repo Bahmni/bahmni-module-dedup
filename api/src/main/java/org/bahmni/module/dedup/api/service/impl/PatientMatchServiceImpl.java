@@ -11,6 +11,7 @@ package org.bahmni.module.dedup.api.service.impl;
 import ca.uhn.fhir.rest.server.exceptions.InvalidRequestException;
 import ca.uhn.fhir.rest.server.exceptions.ResourceNotFoundException;
 import org.apache.commons.lang3.StringUtils;
+import org.bahmni.module.dedup.api.context.ModuleContext;
 import org.bahmni.module.dedup.api.dao.PatientDuplicateSuppressionDao;
 import org.bahmni.module.dedup.api.model.PatientDuplicateSuppression;
 import org.bahmni.module.dedup.api.service.PatientMatchFilter;
@@ -23,7 +24,6 @@ import org.openmrs.Person;
 import org.openmrs.User;
 import org.openmrs.api.PatientService;
 import org.openmrs.api.PersonService;
-import org.openmrs.api.context.Context;
 import org.openmrs.module.fhir2.api.translators.GenderTranslator;
 import org.openmrs.module.fhir2.api.translators.PatientTranslator;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -76,17 +76,20 @@ public class PatientMatchServiceImpl implements PatientMatchService {
 	
 	private final PatientDuplicateSuppressionDao suppressionDao;
 	
+	private final ModuleContext moduleContext;
+	
 	private List<PatientMatchFilter> filters = Collections.emptyList();
 	
 	@Autowired
 	public PatientMatchServiceImpl(PatientService patientService, PersonService personService,
 	    PatientTranslator patientTranslator, GenderTranslator genderTranslator,
-	    PatientDuplicateSuppressionDao suppressionDao) {
+	    PatientDuplicateSuppressionDao suppressionDao, ModuleContext moduleContext) {
 		this.patientService = patientService;
 		this.personService = personService;
 		this.genderTranslator = genderTranslator;
 		this.patientTranslator = patientTranslator;
 		this.suppressionDao = suppressionDao;
+		this.moduleContext = moduleContext;
 	}
 	
 	@Override
@@ -159,7 +162,7 @@ public class PatientMatchServiceImpl implements PatientMatchService {
 		Set<Integer> alreadySuppressedIds = counterpartIds(primaryId,
 		    suppressionDao.findExistingSuppressions(primaryId, targetIds));
 		
-		User currentUser = Context.getAuthenticatedUser();
+		User currentUser = moduleContext.getAuthenticatedUser();
 		Date now = new Date();
 		
 		for (Integer targetId : targetIds) {

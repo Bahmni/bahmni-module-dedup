@@ -1,0 +1,32 @@
+bahmni-module-dedup
+Copyright (C) Thoughtworks Inc.
+
+This product is licensed under the Mozilla Public License, version 2.0, with the
+Healthcare Disclaimer (see LICENSE and http://openmrs.org/license).
+
+
+Third-party code: OpenMRS Core
+------------------------------
+
+Some source files in this module are derived from OpenMRS Core.
+
+  Project:   OpenMRS Core (openmrs-core)
+  Source:    https://github.com/openmrs/openmrs-core
+  Version:   2.8.10 (git tag 2.8.10)
+  Copyright: (C) OpenMRS Inc. OpenMRS is a registered trademark and the OpenMRS
+             graphic logo is a trademark of OpenMRS Inc.
+  License:   Mozilla Public License, version 2.0, with the Healthcare Disclaimer
+             (http://openmrs.org/license)
+
+Derived files (modified by Thoughtworks Inc.):
+
+  api/src/main/java/org/bahmni/module/dedup/api/service/impl/PatientMergeServiceImpl.java
+      Derived from org.openmrs.api.impl.PatientServiceImpl, the mergePatients
+      method and its helpers.
+
+  api/src/test/java/org/bahmni/module/dedup/api/service/impl/PatientMergeServiceImplTest.java
+      Derived from org.openmrs.api.PatientServiceTest, the mergePatients_* tests.
+
+This copy is temporary. It stays in place until the OpenMRS community agrees on
+collaboration and fixes for the patient merge code. The derived files will be
+removed or updated to match at that point.
