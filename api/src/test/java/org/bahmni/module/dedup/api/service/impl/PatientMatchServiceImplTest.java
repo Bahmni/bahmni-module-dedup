@@ -10,27 +10,25 @@ package org.bahmni.module.dedup.api.service.impl;
 
 import ca.uhn.fhir.rest.server.exceptions.InvalidRequestException;
 import ca.uhn.fhir.rest.server.exceptions.ResourceNotFoundException;
+import org.bahmni.module.dedup.api.context.ModuleContext;
 import org.bahmni.module.dedup.api.dao.PatientDuplicateSuppressionDao;
 import org.bahmni.module.dedup.api.model.PatientDuplicateSuppression;
 import org.bahmni.module.dedup.api.service.PatientMatchFilter;
 import org.hl7.fhir.r4.model.DateType;
 import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.HumanName;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
-import org.mockito.MockedStatic;
 import org.mockito.Mockito;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.MockitoAnnotations;
 import org.openmrs.Patient;
 import org.openmrs.Person;
 import org.openmrs.User;
 import org.openmrs.api.PatientService;
 import org.openmrs.api.PersonService;
-import org.openmrs.api.context.Context;
 import org.openmrs.module.fhir2.api.translators.PatientTranslator;
 import org.openmrs.module.fhir2.api.translators.impl.GenderTranslatorImpl;
 
@@ -55,8 +53,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-@RunWith(MockitoJUnitRunner.Silent.class)
-public class PatientMatchServiceImplTest {
+class PatientMatchServiceImplTest {
 	
 	@Mock
 	private PersonService personService;
@@ -70,7 +67,8 @@ public class PatientMatchServiceImplTest {
 	@Mock
 	private PatientDuplicateSuppressionDao suppressionDao;
 	
-	private MockedStatic<Context> context;
+	@Mock
+	ModuleContext moduleContext;
 	
 	private User user;
 	
@@ -78,25 +76,28 @@ public class PatientMatchServiceImplTest {
 	
 	private PatientMatchServiceImpl service;
 	
-	@Before
-	public void setUp() {
-		user = new User();
-		context = Mockito.mockStatic(Context.class);
-		context.when(Context::getAuthenticatedUser).thenReturn(user);
+	private AutoCloseable mocks;
+	
+	@BeforeEach
+	void setUp() {
+		mocks = MockitoAnnotations.openMocks(this);
 		service = new PatientMatchServiceImpl(patientService, personService, patientTranslator, new GenderTranslatorImpl(),
-		        suppressionDao);
+		        suppressionDao, moduleContext);
+		user = new User();
+		when(moduleContext.getAuthenticatedUser()).thenReturn(user);
+		
 		givenPatientWithUuid("edited", 10);
 		givenPatientWithUuid("target-20", 20);
 		givenPatientWithUuid("target-30", 30);
 	}
 	
-	@After
-	public void tearDown() {
-		context.close();
+	@AfterEach
+	void tearDown() throws Exception {
+		mocks.close();
 	}
 	
 	@Test
-	public void shouldJoinNamesAndConvertGenderAndYear() {
+	void shouldJoinNamesAndConvertGenderAndYear() {
 		when(personService.getSimilarPeople(any(), any(), any())).thenReturn(Collections.emptySet());
 		
 		service.findMatches(
@@ -106,7 +107,7 @@ public class PatientMatchServiceImplTest {
 	}
 	
 	@Test
-	public void shouldConvertMaleAndOtherGender() {
+	void shouldConvertMaleAndOtherGender() {
 		when(personService.getSimilarPeople(any(), any(), any())).thenReturn(Collections.emptySet());
 		
 		service.findMatches(
@@ -118,7 +119,7 @@ public class PatientMatchServiceImplTest {
 	}
 	
 	@Test
-	public void shouldPassNullYearWhenBirthDateIsAbsent() {
+	void shouldPassNullYearWhenBirthDateIsAbsent() {
 		when(personService.getSimilarPeople(any(), any(), any())).thenReturn(Collections.emptySet());
 		
 		service.findMatches(fhirPatient(Collections.singletonList("A"), "B", Enumerations.AdministrativeGender.MALE, null));
@@ -127,7 +128,7 @@ public class PatientMatchServiceImplTest {
 	}
 	
 	@Test
-	public void shouldSkipPeopleWhoAreNotPatientsAndReturnPatients() {
+	void shouldSkipPeopleWhoAreNotPatientsAndReturnPatients() {
 		Person patientPerson = person(1, true);
 		Person nonPatientPerson = person(2, false);
 		org.hl7.fhir.r4.model.Patient fhirPatient = fhirPatient(Collections.singletonList("Raghu"), "Jetley",
@@ -143,7 +144,7 @@ public class PatientMatchServiceImplTest {
 	}
 	
 	@Test
-	public void shouldReturnEmptyWhenNoSimilarPersonIsAPatient() {
+	void shouldReturnEmptyWhenNoSimilarPersonIsAPatient() {
 		Person first = person(1, false);
 		Person second = person(2, false);
 		when(personService.getSimilarPeople(any(), any(), any()))
@@ -227,13 +228,12 @@ public class PatientMatchServiceImplTest {
 	@Test
 	public void shouldReturnEmptyWhenNoSimilarPeople() {
 		when(personService.getSimilarPeople(any(), any(), any())).thenReturn(Collections.emptySet());
-		
 		assertThat(service.findMatches(
 		    fhirPatient(Collections.singletonList("A"), "B", Enumerations.AdministrativeGender.MALE, null)), empty());
 	}
 	
 	@Test
-	public void shouldRejectMissingFirstName() {
+	void shouldRejectMissingFirstName() {
 		org.hl7.fhir.r4.model.Patient request = new org.hl7.fhir.r4.model.Patient();
 		request.addName().setFamily("B");
 		request.setGender(Enumerations.AdministrativeGender.FEMALE);
@@ -243,7 +243,7 @@ public class PatientMatchServiceImplTest {
 	}
 	
 	@Test
-	public void shouldRejectMissingLastName() {
+	void shouldRejectMissingLastName() {
 		org.hl7.fhir.r4.model.Patient request = new org.hl7.fhir.r4.model.Patient();
 		request.addName().addGiven("A");
 		request.setGender(Enumerations.AdministrativeGender.FEMALE);
@@ -252,7 +252,7 @@ public class PatientMatchServiceImplTest {
 	}
 	
 	@Test
-	public void shouldRejectMissingGender() {
+	void shouldRejectMissingGender() {
 		org.hl7.fhir.r4.model.Patient request = new org.hl7.fhir.r4.model.Patient();
 		request.addName().addGiven("A").setFamily("B");
 		
@@ -260,7 +260,7 @@ public class PatientMatchServiceImplTest {
 	}
 	
 	@Test
-	public void shouldRejectUnknownGenderAsNotValid() {
+	void shouldRejectUnknownGenderAsNotValid() {
 		org.hl7.fhir.r4.model.Patient request = fhirPatient(Collections.singletonList("A"), "B",
 		    Enumerations.AdministrativeGender.UNKNOWN, null);
 		

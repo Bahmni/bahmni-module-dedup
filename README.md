@@ -32,6 +32,11 @@ one. A filter must return a subset of the candidates it was given, preserve thei
 input list. With no filters registered, `$match` behaves exactly as before.
 
 
+### Third-party code
+Some code in this module is temporarily derived from OpenMRS Core. See the `NOTICE` file for the files and the
+upstream source.
+
+
 ### Configuration
 
 
