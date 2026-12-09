@@ -59,18 +59,10 @@ import org.openmrs.util.OpenmrsConstants;
 import org.openmrs.util.OpenmrsUtil;
 import org.openmrs.util.PrivilegeConstants;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.ContextConfiguration;
 
 import java.lang.reflect.Field;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Calendar;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.Date;
-import java.util.GregorianCalendar;
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 import static org.hamcrest.CoreMatchers.is;
@@ -113,6 +105,9 @@ class PatientMergeServiceImplTest extends BaseModuleContextSensitiveTest {
 	@Autowired
 	private PatientMergeService patientMergeService;
 	
+	@Autowired
+	TestPatientMergeParticipant patientMergeParticipant;
+	
 	@BeforeEach
 	void setSerializerAdminService() throws Exception {
 		SimpleXStreamSerializer serializer = (SimpleXStreamSerializer) Context.getSerializationService()
@@ -125,12 +120,18 @@ class PatientMergeServiceImplTest extends BaseModuleContextSensitiveTest {
 	@Test
 	void mergePatients_shouldVoidNonPreferredPersonObject() throws Exception {
 		executeDataSet(PATIENT_MERGE_XML);
+		assertNotNull(patientMergeParticipant);
 		PatientService patientService = Context.getPatientService();
 		
 		Patient notPreferred = patientService.getPatient(2);
 		voidOrders(Collections.singleton(notPreferred));
 		patientMergeService.mergePatients(patientService.getPatient(6), notPreferred);
 		assertTrue(Context.getPersonService().getPerson(2).getVoided());
+		
+		Map<String, Integer> invocationHistory = patientMergeParticipant.invocationHistory();
+		assertEquals(1, invocationHistory.get("validateMerge"));
+		assertEquals(1, invocationHistory.get("beforeCoreMerge"));
+		assertEquals(1, invocationHistory.get("onCoreMerged"));
 	}
 	
 	@Test

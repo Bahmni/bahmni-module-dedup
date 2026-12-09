@@ -11,6 +11,8 @@ package org.bahmni.module.dedup.api.service.impl;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.bahmni.module.dedup.api.service.PatientMergeService;
+import org.bahmni.module.dedup.api.spi.PatientMergeContext;
+import org.bahmni.module.dedup.api.spi.PatientMergeParticipant;
 import org.openmrs.Allergies;
 import org.openmrs.Allergy;
 import org.openmrs.Condition;
@@ -67,10 +69,14 @@ public class PatientMergeServiceImpl implements PatientMergeService {
 	
 	private final PersonService personService;
 	
+	private final List<PatientMergeParticipant> mergeParticipants;
+	
 	@Autowired
-	public PatientMergeServiceImpl(PatientService patientService, PersonService personService) {
+	public PatientMergeServiceImpl(PatientService patientService, PersonService personService,
+	    List<PatientMergeParticipant> mergeParticipants) {
 		this.patientService = patientService;
 		this.personService = personService;
+		this.mergeParticipants = mergeParticipants;
 	}
 	
 	@Override
@@ -83,6 +89,11 @@ public class PatientMergeServiceImpl implements PatientMergeService {
 		}
 		requireNoActiveOrderOfSameType(preferred, notPreferred);
 		PersonMergeLogData mergedData = new PersonMergeLogData();
+		
+		PatientMergeContext mergeContext = new PatientMergeContext(preferred, notPreferred, mergedData);
+		invokeParticipantValidation(mergeContext);
+		invokeParticipantPreMerge(mergeContext);
+		
 		mergeVisits(preferred, notPreferred, mergedData);
 		mergeEncounters(preferred, notPreferred, mergedData);
 		mergeProgramEnrolments(preferred, notPreferred, mergedData);
@@ -108,6 +119,9 @@ public class PatientMergeServiceImpl implements PatientMergeService {
 		
 		choosePreferredIdentifier(preferred);
 		Context.flushSession();
+		
+		invokeParticipantOnCoreMerge(mergeContext);
+		
 		preferred = patientService.savePatient(preferred);
 		
 		PersonMergeLog personMergeLog = new PersonMergeLog();
@@ -475,5 +489,39 @@ public class PatientMergeServiceImpl implements PatientMergeService {
 				throw new APIException(message);
 			}
 		}));
+	}
+	
+	//Additional methods here
+	
+	private void invokeParticipantOnCoreMerge(PatientMergeContext mergeContext) {
+		if (mergeParticipants == null) {
+			return;
+		}
+		for (PatientMergeParticipant mergeParticipant : mergeParticipants) {
+			mergeParticipant.onCoreMerged(mergeContext);
+		}
+	}
+	
+	private void invokeParticipantPreMerge(PatientMergeContext mergeContext) {
+		if (mergeParticipants == null) {
+			return;
+		}
+		/**
+		 * to be removed Sorting is not required, if Autowired by Spring. However if lookup is done directly
+		 * from application ctx, like Context.getRegisteredComponents(class), then we should sort. e.g.
+		 * AnnotationAwareOrderComparator.sort(mergeParticipants);
+		 */
+		for (PatientMergeParticipant mergeParticipant : mergeParticipants) {
+			mergeParticipant.beforeCoreMerge(mergeContext);
+		}
+	}
+	
+	private void invokeParticipantValidation(PatientMergeContext mergeContext) {
+		if (mergeParticipants == null) {
+			return;
+		}
+		for (PatientMergeParticipant mergeParticipant : mergeParticipants) {
+			mergeParticipant.validateMerge(mergeContext);
+		}
 	}
 }
