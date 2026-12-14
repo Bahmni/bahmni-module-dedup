@@ -21,18 +21,21 @@ public class TestPatientMergeParticipant implements PatientMergeParticipant {
 	@Override
 	public void validateMerge(PatientMergeContext context) {
 		invocationHistory.put("validateMerge", 1);
+		context.record("validate", "v1");
 		System.out.println("Test validate Merge");
 	}
 	
 	@Override
 	public void beforeCoreMerge(PatientMergeContext context) {
 		invocationHistory.put("beforeCoreMerge", 1);
+		context.record("before", "b1", "b2");
 		System.out.println("Test before Merge");
 	}
 	
 	@Override
 	public void onCoreMerged(PatientMergeContext context) {
 		invocationHistory.put("onCoreMerged", 1);
+		context.record("core", "c1");
 		System.out.println("Test on core merged");
 	}
 	

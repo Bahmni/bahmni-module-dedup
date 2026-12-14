@@ -33,4 +33,8 @@ public interface PatientMergeParticipant extends Ordered {
 	
 	void onCoreMerged(PatientMergeContext context);
 	
+	default String getName() {
+		return getClass().getSimpleName();
+	}
+	
 }

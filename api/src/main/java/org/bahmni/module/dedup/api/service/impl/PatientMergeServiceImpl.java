@@ -10,6 +10,9 @@ package org.bahmni.module.dedup.api.service.impl;
 
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import org.bahmni.module.dedup.api.model.ParticipantMergeDataLog;
+import org.bahmni.module.dedup.api.model.ParticipantMergeLogData;
+import org.bahmni.module.dedup.api.service.ParticipantMergeDataLogService;
 import org.bahmni.module.dedup.api.service.PatientMergeService;
 import org.bahmni.module.dedup.api.spi.PatientMergeContext;
 import org.bahmni.module.dedup.api.spi.PatientMergeParticipant;
@@ -55,6 +58,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Date;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -71,12 +76,15 @@ public class PatientMergeServiceImpl implements PatientMergeService {
 	
 	private final List<PatientMergeParticipant> mergeParticipants;
 	
+	private final ParticipantMergeDataLogService participantMergeDataLogService;
+	
 	@Autowired
 	public PatientMergeServiceImpl(PatientService patientService, PersonService personService,
-	    List<PatientMergeParticipant> mergeParticipants) {
+	    List<PatientMergeParticipant> mergeParticipants, ParticipantMergeDataLogService participantMergeDataLogService) {
 		this.patientService = patientService;
 		this.personService = personService;
 		this.mergeParticipants = mergeParticipants;
+		this.participantMergeDataLogService = participantMergeDataLogService;
 	}
 	
 	@Override
@@ -90,9 +98,13 @@ public class PatientMergeServiceImpl implements PatientMergeService {
 		requireNoActiveOrderOfSameType(preferred, notPreferred);
 		PersonMergeLogData mergedData = new PersonMergeLogData();
 		
-		PatientMergeContext mergeContext = new PatientMergeContext(preferred, notPreferred, mergedData);
-		invokeParticipantValidation(mergeContext);
-		invokeParticipantPreMerge(mergeContext);
+		Map<PatientMergeParticipant, PatientMergeContext> contexts = new LinkedHashMap<>();
+		for (PatientMergeParticipant participant : mergeParticipants) {
+			contexts.put(participant, new PatientMergeContext(preferred, notPreferred));
+		}
+		
+		invokeParticipantValidation(contexts);
+		invokeParticipantPreMerge(contexts);
 		
 		mergeVisits(preferred, notPreferred, mergedData);
 		mergeEncounters(preferred, notPreferred, mergedData);
@@ -120,7 +132,7 @@ public class PatientMergeServiceImpl implements PatientMergeService {
 		choosePreferredIdentifier(preferred);
 		Context.flushSession();
 		
-		invokeParticipantOnCoreMerge(mergeContext);
+		invokeParticipantOnCoreMerge(contexts);
 		
 		preferred = patientService.savePatient(preferred);
 		
@@ -129,6 +141,15 @@ public class PatientMergeServiceImpl implements PatientMergeService {
 		personMergeLog.setLoser(notPreferred);
 		personMergeLog.setPersonMergeLogData(mergedData);
 		personService.savePersonMergeLog(personMergeLog);
+		
+		ParticipantMergeLogData participantData = new ParticipantMergeLogData();
+		contexts.forEach((participant, context) -> participantData.addParticipantData(participant.getName(),
+		    context.getParticipantMergeData()));
+		ParticipantMergeDataLog participantMergeDataLog = new ParticipantMergeDataLog();
+		participantMergeDataLog.setWinner(preferred);
+		participantMergeDataLog.setLoser(notPreferred);
+		participantMergeDataLog.setParticipantMergeLogData(participantData);
+		participantMergeDataLogService.save(participantMergeDataLog);
 	}
 	
 	@Override
@@ -493,35 +514,20 @@ public class PatientMergeServiceImpl implements PatientMergeService {
 	
 	//Additional methods here
 	
-	private void invokeParticipantOnCoreMerge(PatientMergeContext mergeContext) {
-		if (mergeParticipants == null) {
-			return;
-		}
-		for (PatientMergeParticipant mergeParticipant : mergeParticipants) {
-			mergeParticipant.onCoreMerged(mergeContext);
-		}
+	private void invokeParticipantOnCoreMerge(Map<PatientMergeParticipant, PatientMergeContext> contexts) {
+		contexts.forEach(PatientMergeParticipant::onCoreMerged);
 	}
 	
-	private void invokeParticipantPreMerge(PatientMergeContext mergeContext) {
-		if (mergeParticipants == null) {
-			return;
-		}
+	private void invokeParticipantPreMerge(Map<PatientMergeParticipant, PatientMergeContext> contexts) {
 		/**
 		 * to be removed Sorting is not required, if Autowired by Spring. However if lookup is done directly
 		 * from application ctx, like Context.getRegisteredComponents(class), then we should sort. e.g.
 		 * AnnotationAwareOrderComparator.sort(mergeParticipants);
 		 */
-		for (PatientMergeParticipant mergeParticipant : mergeParticipants) {
-			mergeParticipant.beforeCoreMerge(mergeContext);
-		}
+		contexts.forEach(PatientMergeParticipant::beforeCoreMerge);
 	}
 	
-	private void invokeParticipantValidation(PatientMergeContext mergeContext) {
-		if (mergeParticipants == null) {
-			return;
-		}
-		for (PatientMergeParticipant mergeParticipant : mergeParticipants) {
-			mergeParticipant.validateMerge(mergeContext);
-		}
+	private void invokeParticipantValidation(Map<PatientMergeParticipant, PatientMergeContext> contexts) {
+		contexts.forEach(PatientMergeParticipant::validateMerge);
 	}
 }

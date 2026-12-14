@@ -20,4 +20,9 @@ public class ModuleContextImpl implements ModuleContext {
 	public User getAuthenticatedUser() {
 		return Context.getAuthenticatedUser();
 	}
+	
+	@Override
+	public boolean hasPrivilege(String privilege) {
+		return Context.hasPrivilege(privilege);
+	}
 }
