@@ -10,7 +10,11 @@ package org.bahmni.module.dedup.api.spi;
 
 import lombok.Getter;
 import org.openmrs.Patient;
-import org.openmrs.person.PersonMergeLogData;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.List;
 
 @Getter
 public class PatientMergeContext {
@@ -19,12 +23,17 @@ public class PatientMergeContext {
 	
 	private final Patient notPreferred;
 	
-	private final PersonMergeLogData mergedData;
+	private final Map<String, List<String>> participantMergeData = new LinkedHashMap<>();
 	
-	public PatientMergeContext(Patient preferred, Patient notPreferred, PersonMergeLogData mergedData) {
+	public PatientMergeContext(Patient preferred, Patient notPreferred) {
 		this.preferred = preferred;
 		this.notPreferred = notPreferred;
-		this.mergedData = mergedData;
 	}
 	
+	public void record(String key, String... values) {
+		List<String> recorded = participantMergeData.computeIfAbsent(key, k -> new ArrayList<>());
+		for (String value : values) {
+			recorded.add(value);
+		}
+	}
 }

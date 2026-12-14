@@ -13,4 +13,6 @@ import org.openmrs.User;
 public interface ModuleContext {
 	
 	User getAuthenticatedUser();
+	
+	boolean hasPrivilege(String privilege);
 }

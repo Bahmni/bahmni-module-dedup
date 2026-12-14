@@ -108,13 +108,12 @@ class PatientMergeServiceImplTest extends BaseModuleContextSensitiveTest {
 	@Autowired
 	TestPatientMergeParticipant patientMergeParticipant;
 	
+	@Autowired
+	private org.hibernate.SessionFactory sessionFactory;
+	
 	@BeforeEach
 	void setSerializerAdminService() throws Exception {
-		SimpleXStreamSerializer serializer = (SimpleXStreamSerializer) Context.getSerializationService()
-		        .getDefaultSerializer();
-		Field adminService = SimpleXStreamSerializer.class.getDeclaredField("adminService");
-		adminService.setAccessible(true);
-		adminService.set(serializer, Context.getAdministrationService());
+		org.bahmni.module.dedup.api.SerializerTestSupport.configure();
 	}
 	
 	@Test
@@ -1152,5 +1151,35 @@ class PatientMergeServiceImplTest extends BaseModuleContextSensitiveTest {
 				description.appendText("a visit matching ").appendValue(expected);
 			}
 		};
+	}
+	
+	@Test
+	void mergePatients_shouldSaveWhatTheParticipantRecordedInEveryHook() throws Exception {
+		executeDataSet(PATIENT_MERGE_XML);
+		PatientService patientService = Context.getPatientService();
+		Patient preferred = patientService.getPatient(6);
+		Patient notPreferred = patientService.getPatient(2);
+		voidOrders(Collections.singleton(notPreferred));
+		
+		patientMergeService.mergePatients(preferred, notPreferred);
+		
+		List<org.bahmni.module.dedup.api.model.ParticipantMergeLogData> logs = org.bahmni.module.dedup.api.SerializerTestSupport
+		        .savedParticipantData(sessionFactory);
+		assertEquals(1, logs.size());
+		Map<String, List<String>> expected = new LinkedHashMap<>();
+		expected.put("validate", Collections.singletonList("v1"));
+		expected.put("before", Arrays.asList("b1", "b2"));
+		expected.put("core", Collections.singletonList("c1"));
+		assertEquals(expected, logs.get(0).getParticipantData().get("TestPatientMergeParticipant"));
+	}
+	
+	@Test
+	void mergePatients_shouldSaveNothingWhenTheMergeIsRefused() throws Exception {
+		executeDataSet(PATIENT_MERGE_XML);
+		Patient patient = Context.getPatientService().getPatient(2);
+		
+		assertThrows(APIException.class, () -> patientMergeService.mergePatients(patient, patient));
+		
+		assertTrue(org.bahmni.module.dedup.api.SerializerTestSupport.savedParticipantData(sessionFactory).isEmpty());
 	}
 }
