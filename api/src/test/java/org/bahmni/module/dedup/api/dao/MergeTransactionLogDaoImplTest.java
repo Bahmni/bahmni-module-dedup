@@ -71,7 +71,7 @@ class MergeTransactionLogDaoImplTest extends BaseModuleContextSensitiveTest {
 		
 		dao.recordHandlerResult(transaction.getUuid(), "online-appointment", MergeStepStatus.SUCCESS, "done");
 		dao.recordHandlerResult(transaction.getUuid(), "emr", MergeStepStatus.FAILED, "conflict");
-		dao.recordHandlerResult(transaction.getUuid(), "pacs", MergeStepStatus.SKIPPED, null);
+		dao.recordHandlerResult(transaction.getUuid(), "pacs", MergeStepStatus.SUCCESS, null);
 		
 		List<MergeTransactionDetailLog> logs = logsOf(transaction.getUuid());
 		assertEquals(3, logs.size());
@@ -81,7 +81,7 @@ class MergeTransactionLogDaoImplTest extends BaseModuleContextSensitiveTest {
 		assertEquals("emr", logs.get(1).getSystem());
 		assertEquals(MergeStepStatus.FAILED, logs.get(1).getStatus());
 		assertEquals("pacs", logs.get(2).getSystem());
-		assertEquals(MergeStepStatus.SKIPPED, logs.get(2).getStatus());
+		assertEquals(MergeStepStatus.SUCCESS, logs.get(2).getStatus());
 		assertNull(logs.get(2).getInfo());
 	}
 	

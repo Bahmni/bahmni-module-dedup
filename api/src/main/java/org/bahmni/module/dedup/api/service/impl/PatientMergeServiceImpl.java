@@ -57,12 +57,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Date;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 @Service("bahmniPatientMergeService")
 @Transactional
@@ -89,6 +84,12 @@ public class PatientMergeServiceImpl implements PatientMergeService {
 	
 	@Override
 	public void mergePatients(Patient preferred, Patient notPreferred) throws APIException, SerializationException {
+		mergePatients(preferred, notPreferred, Collections.emptyList());
+	}
+	
+	@Override
+	public void mergePatients(Patient preferred, Patient notPreferred, List<String> attributesToIgnore)
+	        throws APIException, SerializationException {
 		log.debug(
 		    "Merging patients: (preferred)" + preferred.getPatientId() + ", (notPreferred) " + notPreferred.getPatientId());
 		if (preferred.getPatientId().equals(notPreferred.getPatientId())) {
@@ -117,7 +118,7 @@ public class PatientMergeServiceImpl implements PatientMergeService {
 		mergeIdentifiers(preferred, notPreferred, mergedData);
 		mergeNames(preferred, notPreferred, mergedData);
 		mergeAddresses(preferred, notPreferred, mergedData);
-		mergePersonAttributes(preferred, notPreferred, mergedData);
+		mergePersonAttributes(preferred, notPreferred, mergedData, attributesToIgnore);
 		mergeGenderInformation(preferred, notPreferred, mergedData);
 		mergeDateOfBirth(preferred, notPreferred, mergedData);
 		mergeDateOfDeath(preferred, notPreferred, mergedData);
@@ -150,13 +151,6 @@ public class PatientMergeServiceImpl implements PatientMergeService {
 		participantMergeDataLog.setLoser(notPreferred);
 		participantMergeDataLog.setParticipantMergeLogData(participantData);
 		participantMergeDataLogService.save(participantMergeDataLog);
-	}
-	
-	@Override
-	public void mergePatients(Patient preferred, List<Patient> notPreferred) throws APIException, SerializationException {
-		for (Patient nonPreferred : notPreferred) {
-			mergePatients(preferred, nonPreferred);
-		}
 	}
 	
 	private void changeUserAssociations(Patient preferred, Person notPreferred, PersonMergeLogData mergedData) {
@@ -390,66 +384,87 @@ public class PatientMergeServiceImpl implements PatientMergeService {
 				log.debug("Merging address " + newAddress.getPersonAddressId() + " to " + preferred.getPatientId());
 			}
 		}
-		
-		for (PersonAttribute attr : notPreferred.getAttributes()) {
-			if (!attr.getVoided()) {
-				PersonAttribute tmpAttr = attr.copy();
-				tmpAttr.setPerson(null);
-				tmpAttr.setUuid(UuidUtil.newUuidString());
-				preferred.addAttribute(tmpAttr);
-				mergedData.addCreatedAttribute(tmpAttr.getUuid());
-			}
-		}
-		
-		mergedData.setPriorGender(preferred.getGender());
-		if (!"M".equals(preferred.getGender()) && !"F".equals(preferred.getGender())) {
-			preferred.setGender(notPreferred.getGender());
-		}
-		
-		mergedData.setPriorDateOfBirth(preferred.getBirthdate());
-		mergedData.setPriorDateOfBirthEstimated(preferred.getBirthdateEstimated());
-		if (preferred.getBirthdate() == null
-		        || (preferred.getBirthdateEstimated() && !notPreferred.getBirthdateEstimated())) {
-			preferred.setBirthdate(notPreferred.getBirthdate());
-			preferred.setBirthdateEstimated(notPreferred.getBirthdateEstimated());
-		}
-		mergedData.setPriorDateOfDeathEstimated(preferred.getDeathdateEstimated());
-		if (preferred.getDeathdateEstimated() == null) {
-			preferred.setDeathdateEstimated(notPreferred.getDeathdateEstimated());
-		}
-		
-		mergedData.setPriorDateOfDeath(preferred.getDeathDate());
-		if (preferred.getDeathDate() == null) {
-			preferred.setDeathDate(notPreferred.getDeathDate());
-		}
-		
-		if (preferred.getCauseOfDeath() != null) {
-			mergedData.setPriorCauseOfDeath(preferred.getCauseOfDeath().getUuid());
-		}
-		if (preferred.getCauseOfDeath() == null) {
-			preferred.setCauseOfDeath(notPreferred.getCauseOfDeath());
-		}
-		
-		patientService.voidPatient(notPreferred, "Merged with patient #" + preferred.getPatientId());
-		
-		personService.voidPerson(notPreferred,
-		    "The patient corresponding to this person has been voided and Merged with patient #" + preferred.getPatientId());
-		
-		changeUserAssociations(preferred, notPreferred, mergedData);
-		
-		choosePreferredIdentifier(preferred);
-		Context.flushSession();
-		preferred = patientService.savePatient(preferred);
-		
-		PersonMergeLog personMergeLog = new PersonMergeLog();
-		personMergeLog.setWinner(preferred);
-		personMergeLog.setLoser(notPreferred);
-		personMergeLog.setPersonMergeLogData(mergedData);
-		personService.savePersonMergeLog(personMergeLog);
+
+		// Commented out: person attributes are already merged by mergePersonAttributes()
+
+		// for (PersonAttribute attr : notPreferred.getAttributes()) {
+		// 	if (!attr.getVoided()) {
+		// 		PersonAttribute tmpAttr = attr.copy();
+		// 		tmpAttr.setPerson(null);
+		// 		tmpAttr.setUuid(UuidUtil.newUuidString());
+		// 		preferred.addAttribute(tmpAttr);
+		// 		mergedData.addCreatedAttribute(tmpAttr.getUuid());
+		// 	}
+		// }
+		//
+		// Commented out: gender is already merged by mergeGenderInformation().
+        //
+		// mergedData.setPriorGender(preferred.getGender());
+		// if (!"M".equals(preferred.getGender()) && !"F".equals(preferred.getGender())) {
+		// 	preferred.setGender(notPreferred.getGender());
+		// }
+		//
+		// Commented out: date of birth is already merged by mergeDateOfBirth().
+        //
+		// mergedData.setPriorDateOfBirth(preferred.getBirthdate());
+		// mergedData.setPriorDateOfBirthEstimated(preferred.getBirthdateEstimated());
+		// if (preferred.getBirthdate() == null
+		//         || (preferred.getBirthdateEstimated() && !notPreferred.getBirthdateEstimated())) {
+		// 	preferred.setBirthdate(notPreferred.getBirthdate());
+		// 	preferred.setBirthdateEstimated(notPreferred.getBirthdateEstimated());
+		// }
+		//
+		// Commented out: date of death, its estimated flag and the cause of death are already merged by
+		// mergeDateOfDeath().
+        //
+		// mergedData.setPriorDateOfDeathEstimated(preferred.getDeathdateEstimated());
+		// if (preferred.getDeathdateEstimated() == null) {
+		// 	preferred.setDeathdateEstimated(notPreferred.getDeathdateEstimated());
+		// }
+		//
+		// mergedData.setPriorDateOfDeath(preferred.getDeathDate());
+		// if (preferred.getDeathDate() == null) {
+		// 	preferred.setDeathDate(notPreferred.getDeathDate());
+		// }
+		//
+		// if (preferred.getCauseOfDeath() != null) {
+		// 	mergedData.setPriorCauseOfDeath(preferred.getCauseOfDeath().getUuid());
+		// }
+		// if (preferred.getCauseOfDeath() == null) {
+		// 	preferred.setCauseOfDeath(notPreferred.getCauseOfDeath());
+		// }
+		//
+		// Commented out: voiding the merged patient and person is already done in mergePatients() right
+		// after all the merge steps.
+		// //		patientService.voidPatient(notPreferred, "Merged with patient #" + preferred.getPatientId());
+		// //
+		// //		personService.voidPerson(notPreferred,
+		// //		    "The patient corresponding to this person has been voided and Merged with patient #" + preferred.getPatientId());
+		//
+		// Commented out: user associations, the preferred identifier, the session flush and the save of
+		// the preferred patient are already done in mergePatients(), after the participants'
+		// onCoreMerged hook has run. Here they would run before the hook.
+		// changeUserAssociations(preferred, notPreferred, mergedData);
+		//
+		// choosePreferredIdentifier(preferred);
+		// Context.flushSession();
+		// preferred = patientService.savePatient(preferred);
+		//
+		// Commented out: the PersonMergeLog is already saved once by mergePatients(); a second one would
+		// record the same merge twice.
+		// PersonMergeLog personMergeLog = new PersonMergeLog();
+		// personMergeLog.setWinner(preferred);
+		// personMergeLog.setLoser(notPreferred);
+		// personMergeLog.setPersonMergeLogData(mergedData);
+		// personService.savePersonMergeLog(personMergeLog);
 	}
 	
-	private void mergePersonAttributes(Patient preferred, Patient notPreferred, PersonMergeLogData mergedData) {
+	private void mergePersonAttributes(Patient preferred, Patient notPreferred, PersonMergeLogData mergedData,
+	        List<String> attributesToIgnore) {
 		for (PersonAttribute attr : notPreferred.getAttributes()) {
+			if (attributesToIgnore.contains(attr.getAttributeType().getName())) {
+				continue;
+			}
 			if (!attr.getVoided()) {
 				PersonAttribute tmpAttr = attr.copy();
 				tmpAttr.setPerson(null);
