@@ -74,5 +74,163 @@
                 columnNames="patient_id_a, patient_id_b"
                 constraintName="uq_patient_dup_suppression_pair"/>
     </changeSet>
+    <changeSet id="dedup-2026-11-25-create-merge-moved-record" author="bahmni">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="dedup_merge_moved_record"/>
+            </not>
+        </preConditions>
+        <createTable tableName="dedup_merge_moved_record">
+            <column name="id" type="int" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="merge_log_uuid" type="varchar(38)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="module_id" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="record_uuid" type="varchar(38)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="record_type" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="uuid" type="varchar(38)">
+                <constraints nullable="false" unique="true"/>
+            </column>
+        </createTable>
+        <createIndex indexName="dedup_merge_moved_record_merge_log_uuid_idx" tableName="dedup_merge_moved_record">
+            <column name="merge_log_uuid"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="dedup-2026-12-14-create-merge-transaction-log" author="kous|jam">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="merge_transaction_log"/>
+            </not>
+        </preConditions>
+        <createTable tableName="merge_transaction_log">
+            <column name="merge_transaction_log_id" type="INT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="pk_merge_transaction_log"/>
+            </column>
+            <column name="uuid" type="CHAR(38)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_merge_transaction_log_uuid"/>
+            </column>
+            <column name="date_started" type="DATETIME">
+                <constraints nullable="false"/>
+            </column>
+            <column name="date_completed" type="DATETIME"/>
+            <column name="requester" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="retained_patient_uuid" type="CHAR(38)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="merged_patient_uuid" type="CHAR(38)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex indexName="idx_merge_transaction_log_retained" tableName="merge_transaction_log">
+            <column name="retained_patient_uuid"/>
+        </createIndex>
+        <createIndex indexName="idx_merge_transaction_log_merged" tableName="merge_transaction_log">
+            <column name="merged_patient_uuid"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="dedup-2026-12-14-create-merge-transaction-detail-log" author="bahmni">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="merge_transaction_detail_log"/>
+            </not>
+        </preConditions>
+        <createTable tableName="merge_transaction_detail_log">
+            <column name="merge_transaction_detail_log_id" type="INT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="pk_merge_transaction_detail_log"/>
+            </column>
+            <column name="uuid" type="CHAR(38)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_merge_transaction_detail_log_uuid"/>
+            </column>
+            <column name="merge_transaction_log_id" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="system_name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="info" type="VARCHAR(1000)"/>
+        </createTable>
+        <addForeignKeyConstraint
+                baseTableName="merge_transaction_detail_log"
+                baseColumnNames="merge_transaction_log_id"
+                referencedTableName="merge_transaction_log"
+                referencedColumnNames="merge_transaction_log_id"
+                constraintName="fk_merge_transaction_detail_log_log"/>
+        <createIndex indexName="idx_merge_transaction_detail_log_log" tableName="merge_transaction_detail_log">
+            <column name="merge_transaction_log_id"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="dedup-2026-12-14-create-participant-merge-data-log" author="bahmni">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="participant_merge_data_log"/>
+            </not>
+        </preConditions>
+        <comment>Same shape as person_merge_log: winner, loser and the serialized participant data</comment>
+        <createTable tableName="participant_merge_data_log">
+            <column name="participant_merge_data_log_id" type="INT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="pk_participant_merge_data_log"/>
+            </column>
+            <column name="uuid" type="CHAR(38)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_participant_merge_data_log_uuid"/>
+            </column>
+            <column name="winner_person_id" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="loser_person_id" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="merged_data" type="LONGTEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="creator" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="date_created" type="DATETIME">
+                <constraints nullable="false"/>
+            </column>
+            <column name="changed_by" type="INT"/>
+            <column name="date_changed" type="DATETIME"/>
+            <column name="voided" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="voided_by" type="INT"/>
+            <column name="date_voided" type="DATETIME"/>
+            <column name="void_reason" type="VARCHAR(255)"/>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="participant_merge_data_log" baseColumnNames="winner_person_id"
+                                 referencedTableName="person" referencedColumnNames="person_id"
+                                 constraintName="fk_participant_merge_data_log_winner"/>
+        <addForeignKeyConstraint baseTableName="participant_merge_data_log" baseColumnNames="loser_person_id"
+                                 referencedTableName="person" referencedColumnNames="person_id"
+                                 constraintName="fk_participant_merge_data_log_loser"/>
+        <addForeignKeyConstraint baseTableName="participant_merge_data_log" baseColumnNames="creator"
+                                 referencedTableName="users" referencedColumnNames="user_id"
+                                 constraintName="fk_participant_merge_data_log_creator"/>
+        <addForeignKeyConstraint baseTableName="participant_merge_data_log" baseColumnNames="changed_by"
+                                 referencedTableName="users" referencedColumnNames="user_id"
+                                 constraintName="fk_participant_merge_data_log_changed_by"/>
+        <addForeignKeyConstraint baseTableName="participant_merge_data_log" baseColumnNames="voided_by"
+                                 referencedTableName="users" referencedColumnNames="user_id"
+                                 constraintName="fk_participant_merge_data_log_voided_by"/>
+    </changeSet>
 
 </databaseChangeLog>
