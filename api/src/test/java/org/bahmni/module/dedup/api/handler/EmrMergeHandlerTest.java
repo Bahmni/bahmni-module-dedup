@@ -8,6 +8,7 @@
  */
 package org.bahmni.module.dedup.api.handler;
 
+import org.bahmni.module.dedup.api.constants.MergeConstants;
 import org.bahmni.module.dedup.api.service.PatientMergeService;
 import org.bahmni.module.dedup.api.service.impl.TestPatientMergeParticipant;
 import org.bahmni.module.dedup.api.spi.MergeHandlerContext;
@@ -31,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -92,13 +94,13 @@ class EmrMergeHandlerTest extends BaseModuleContextSensitiveTest {
 		Patient preferred = new Patient(1);
 		Patient notPreferred = new Patient(2);
 		doThrow(new SerializationException("cannot serialize")).when(service).mergePatients(any(Patient.class),
-		    any(Patient.class));
+		    any(Patient.class), anyList());
 		
 		APIException thrown = assertThrows(APIException.class,
 		    () -> new EmrMergeHandler(service).merge(new MergeHandlerContext(preferred, notPreferred, "tx-1", "registrar")));
 		
 		assertTrue(thrown.getMessage().contains("cannot serialize"));
-		verify(service).mergePatients(preferred, notPreferred);
+		verify(service).mergePatients(preferred, notPreferred, MergeConstants.ATTRIBUTES_NOT_OVERRIDDEN);
 		assertSame(SerializationException.class, thrown.getCause().getClass());
 	}
 }

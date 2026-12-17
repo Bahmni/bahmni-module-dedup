@@ -8,6 +8,7 @@
  */
 package org.bahmni.module.dedup.api.service.impl;
 
+import ca.uhn.fhir.rest.server.exceptions.UnprocessableEntityException;
 import org.bahmni.module.dedup.api.constants.MergeConstants;
 import ca.uhn.fhir.rest.server.exceptions.ForbiddenOperationException;
 import ca.uhn.fhir.rest.server.exceptions.InvalidRequestException;
@@ -29,7 +30,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.openmrs.Patient;
-import org.openmrs.api.APIException;
 import org.openmrs.User;
 import org.openmrs.api.PatientService;
 
@@ -43,9 +43,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -127,13 +127,13 @@ class BahmniPatientMergeOrchestratorImplTest {
 	}
 	
 	@Test
-	void merge_shouldLogFailedThenSkippedAndMarkTheTransactionFailedWhenAHandlerThrows() {
+	void merge_shouldStopAtTheFailedHandlerLogItAsFailedAndMarkTheTransactionFailed() {
 		RuntimeException failure = new IllegalStateException("conflicting appointment");
 		RecordingHandler ok = new RecordingHandler("online-appointment", 0, null);
 		RecordingHandler failing = new RecordingHandler("emr", 50, failure);
 		RecordingHandler never = new RecordingHandler("pacs", 100, null);
 		
-		APIException thrown = assertThrows(APIException.class,
+		UnprocessableEntityException thrown = assertThrows(UnprocessableEntityException.class,
 		    () -> orchestrator(never, failing, ok).merge(RETAINED_UUID, MERGED_UUID));
 		
 		assertTrue(thrown.getMessage().contains(TRANSACTION_UUID));
@@ -144,8 +144,8 @@ class BahmniPatientMergeOrchestratorImplTest {
 		inOrder.verify(dao).recordHandlerResult(TRANSACTION_UUID, "online-appointment", MergeStepStatus.SUCCESS,
 		    "online-appointment ok");
 		inOrder.verify(dao).recordHandlerResult(TRANSACTION_UUID, "emr", MergeStepStatus.FAILED, "conflicting appointment");
-		inOrder.verify(dao).recordHandlerResult(eq(TRANSACTION_UUID), eq("pacs"), eq(MergeStepStatus.SKIPPED), anyString());
 		inOrder.verify(dao).markFailed(TRANSACTION_UUID);
+		verify(dao, times(2)).recordHandlerResult(anyString(), anyString(), any(MergeStepStatus.class), any());
 		verify(dao, never()).markCompleted(anyString());
 	}
 	
@@ -153,7 +153,7 @@ class BahmniPatientMergeOrchestratorImplTest {
 	void merge_shouldLogTheExceptionClassWhenTheFailureHasNoMessage() {
 		RecordingHandler failing = new RecordingHandler("emr", 0, new IllegalStateException());
 		
-		assertThrows(APIException.class, () -> orchestrator(failing).merge(RETAINED_UUID, MERGED_UUID));
+		assertThrows(UnprocessableEntityException.class, () -> orchestrator(failing).merge(RETAINED_UUID, MERGED_UUID));
 		
 		verify(dao).recordHandlerResult(TRANSACTION_UUID, "emr", MergeStepStatus.FAILED,
 		    IllegalStateException.class.getName());

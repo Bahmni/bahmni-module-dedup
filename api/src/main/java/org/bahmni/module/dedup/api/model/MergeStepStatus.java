@@ -10,6 +10,5 @@ package org.bahmni.module.dedup.api.model;
 
 public enum MergeStepStatus {
 	SUCCESS,
-	FAILED,
-	SKIPPED
+	FAILED
 }

@@ -8,6 +8,7 @@
  */
 package org.bahmni.module.dedup.fhir2.providers;
 
+import ca.uhn.fhir.rest.server.exceptions.UnprocessableEntityException;
 import ca.uhn.fhir.rest.server.exceptions.ForbiddenOperationException;
 import ca.uhn.fhir.rest.server.exceptions.InvalidRequestException;
 import ca.uhn.fhir.rest.server.exceptions.ResourceVersionConflictException;
@@ -21,7 +22,6 @@ import org.hl7.fhir.r4.model.Reference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.openmrs.api.APIException;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.openmrs.module.fhir2.api.FhirPatientService;
@@ -81,9 +81,10 @@ class PatientMergeResourceProviderTest {
 	
 	@Test
 	void merge_shouldLetAHandlerFailureBecomeAnOrdinaryError() {
-		when(orchestrator.merge(TARGET, SOURCE)).thenThrow(new APIException("Merge " + TRANSACTION + " failed in 'emr'"));
+		when(orchestrator.merge(TARGET, SOURCE))
+		        .thenThrow(new UnprocessableEntityException("Merge " + TRANSACTION + " failed in 'emr'"));
 		
-		assertThrows(APIException.class,
+		assertThrows(UnprocessableEntityException.class,
 		    () -> provider.merge(new Reference("Patient/" + SOURCE), new Reference("Patient/" + TARGET)));
 		verify(fhirPatientService, never()).get(anyString());
 	}

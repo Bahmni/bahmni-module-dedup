@@ -8,6 +8,10 @@
  */
 package org.bahmni.module.dedup.api.constants;
 
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
 public final class MergeConstants {
 	
 	private MergeConstants() {
@@ -16,12 +20,13 @@ public final class MergeConstants {
 	public static final String MERGE_PATIENTS_PRIVILEGE = "Merge Patients";
 	
 	public static final String SYSTEM_EMR = "emr";
+
+	public static final List<String> ATTRIBUTES_NOT_OVERRIDDEN = Collections
+	        .unmodifiableList(Arrays.asList("phoneNumber", "email"));
 	
 	public static final int MAX_LOG_INFO_LENGTH = 1000;
 	
 	public static final String INFO_EMR_MERGE_COMPLETED = "emr merge completed";
-	
-	public static final String INFO_STEP_SKIPPED = "not run because '%s' failed";
 	
 	public static final String REQUESTER_UNKNOWN = "unknown";
 	

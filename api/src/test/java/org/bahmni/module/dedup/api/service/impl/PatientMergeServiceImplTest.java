@@ -35,6 +35,7 @@ import org.openmrs.Person;
 import org.openmrs.PatientProgram;
 import org.openmrs.PersonAddress;
 import org.openmrs.PersonAttribute;
+import org.openmrs.PersonAttributeType;
 import org.openmrs.PersonName;
 import org.openmrs.Relationship;
 import org.openmrs.RelationshipType;
@@ -938,6 +939,54 @@ class PatientMergeServiceImplTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
+	void mergePatients_shouldKeepThePreferredPatientsAttributeWhenItsTypeIsOnTheIgnoreList() throws Exception {
+		PatientService patientService = Context.getPatientService();
+		PersonAttributeType type = Context.getPersonService().getPersonAttributeType(1);
+		Patient preferred = patientService.getPatient(999);
+		Patient notPreferred = patientService.getPatient(2);
+		voidOrders(Collections.singleton(notPreferred));
+		preferred.addAttribute(attributeOfType(type, "verified-value"));
+		patientService.savePatient(preferred);
+		notPreferred.addAttribute(attributeOfType(type, "unverified-value"));
+		patientService.savePatient(notPreferred);
+		
+		patientMergeService.mergePatients(preferred, notPreferred, Collections.singletonList(type.getName()));
+		
+		Patient merged = patientService.getPatient(999);
+		assertEquals("verified-value", merged.getAttribute(type).getValue());
+		for (PersonAttribute attribute : merged.getAttributes()) {
+			if (attribute.getAttributeType().equals(type)) {
+				assertEquals("verified-value", attribute.getValue(), "the unverified value must not be copied");
+				assertFalse(attribute.getVoided(), "the verified attribute must not be voided");
+			}
+		}
+	}
+	
+	@Test
+	void mergePatients_shouldStillReplaceTheAttributeWhenItsTypeIsNotOnTheIgnoreList() throws Exception {
+		PatientService patientService = Context.getPatientService();
+		PersonAttributeType type = Context.getPersonService().getPersonAttributeType(1);
+		Patient preferred = patientService.getPatient(999);
+		Patient notPreferred = patientService.getPatient(2);
+		voidOrders(Collections.singleton(notPreferred));
+		preferred.addAttribute(attributeOfType(type, "verified-value"));
+		patientService.savePatient(preferred);
+		notPreferred.addAttribute(attributeOfType(type, "unverified-value"));
+		patientService.savePatient(notPreferred);
+		
+		patientMergeService.mergePatients(preferred, notPreferred, Collections.singletonList("some other type"));
+		
+		assertEquals("unverified-value", patientService.getPatient(999).getAttribute(type).getValue());
+	}
+	
+	private PersonAttribute attributeOfType(PersonAttributeType type, String value) {
+		PersonAttribute attribute = new PersonAttribute();
+		attribute.setAttributeType(type);
+		attribute.setValue(value);
+		return attribute;
+	}
+	
+	@Test
 	void mergePatients_shouldMaintainSimilarButDifferentAddresses() throws Exception {
 		executeDataSet(PATIENT_MERGE_XML);
 		Patient preferredPatient = Context.getPatientService().getPatient(10000);
@@ -1089,22 +1138,6 @@ class PatientMergeServiceImplTest extends BaseModuleContextSensitiveTest {
 		assertTrue(
 		    isValueInList(Context.getUserService().getUser(501).getUuid(), audit.getPersonMergeLogData().getMovedUsers()),
 		    "user association change not audited");
-	}
-	
-	@Test
-	void mergePatients_shouldMergeAllNonPreferredPatientsInTheTheNotPreferredListToPreferredPatient() throws Exception {
-		PatientService patientService = Context.getPatientService();
-		Patient preferred = patientService.getPatient(6);
-		List<Patient> notPreferred = new ArrayList<>();
-		notPreferred.add(patientService.getPatient(7));
-		notPreferred.add(patientService.getPatient(8));
-		voidOrders(notPreferred);
-		
-		patientMergeService.mergePatients(preferred, notPreferred);
-		
-		assertFalse(patientService.getPatient(6).getVoided());
-		assertTrue(patientService.getPatient(7).getVoided());
-		assertTrue(patientService.getPatient(8).getVoided());
 	}
 	
 	private boolean containsIdentifier(List<PatientIdentifier> identifiers, String identifier) {

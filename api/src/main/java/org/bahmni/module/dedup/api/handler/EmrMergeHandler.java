@@ -36,7 +36,8 @@ public class EmrMergeHandler implements PatientMergeHandler {
 	@Override
 	public String merge(MergeHandlerContext context) {
 		try {
-			patientMergeService.mergePatients(context.getPreferred(), context.getNotPreferred());
+			patientMergeService.mergePatients(context.getPreferred(), context.getNotPreferred(),
+			    MergeConstants.ATTRIBUTES_NOT_OVERRIDDEN);
 		}
 		catch (SerializationException e) {
 			throw new APIException(String.format(MergeConstants.ERR_EMR_MERGE_NOT_RECORDED, e.getMessage()), e);

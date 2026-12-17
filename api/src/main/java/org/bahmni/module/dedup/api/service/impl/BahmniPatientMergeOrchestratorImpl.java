@@ -13,6 +13,7 @@ import ca.uhn.fhir.rest.server.exceptions.ForbiddenOperationException;
 import ca.uhn.fhir.rest.server.exceptions.InvalidRequestException;
 import ca.uhn.fhir.rest.server.exceptions.ResourceNotFoundException;
 import ca.uhn.fhir.rest.server.exceptions.ResourceVersionConflictException;
+import ca.uhn.fhir.rest.server.exceptions.UnprocessableEntityException;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -24,7 +25,6 @@ import org.bahmni.module.dedup.api.service.BahmniPatientMergeOrchestrator;
 import org.bahmni.module.dedup.api.spi.MergeHandlerContext;
 import org.bahmni.module.dedup.api.spi.PatientMergeHandler;
 import org.openmrs.Patient;
-import org.openmrs.api.APIException;
 import org.openmrs.User;
 import org.openmrs.api.PatientService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -82,8 +82,7 @@ public class BahmniPatientMergeOrchestratorImpl implements BahmniPatientMergeOrc
 	}
 	
 	private void runHandlers(String transactionId, MergeHandlerContext context) {
-		for (int i = 0; i < handlers.size(); i++) {
-			PatientMergeHandler handler = handlers.get(i);
+		for (PatientMergeHandler handler : handlers) {
 			try {
 				String info = handler.merge(context);
 				mergeTransactionLogDao.recordHandlerResult(transactionId, handler.getSystem(), MergeStepStatus.SUCCESS,
@@ -91,23 +90,17 @@ public class BahmniPatientMergeOrchestratorImpl implements BahmniPatientMergeOrc
 			}
 			catch (RuntimeException e) {
 				log.error("Merge " + transactionId + " failed in '" + handler.getSystem() + "'", e);
-				failRemaining(transactionId, handler, e, handlers.subList(i + 1, handlers.size()));
-				throw new APIException(
+				recordFailure(transactionId, handler, e);
+				throw new UnprocessableEntityException(
 				        String.format(MergeConstants.ERR_MERGE_FAILED, transactionId, handler.getSystem(), e.getMessage()),
 				        e);
 			}
 		}
 	}
 	
-	//todo do we need to record skipped handlers?
-	private void failRemaining(String transactionId, PatientMergeHandler failed, RuntimeException cause,
-	        List<PatientMergeHandler> notRun) {
+	private void recordFailure(String transactionId, PatientMergeHandler failed, RuntimeException cause) {
 		mergeTransactionLogDao.recordHandlerResult(transactionId, failed.getSystem(), MergeStepStatus.FAILED,
 		    cause.getMessage() == null ? cause.getClass().getName() : cause.getMessage());
-		for (PatientMergeHandler skipped : notRun) {
-			mergeTransactionLogDao.recordHandlerResult(transactionId, skipped.getSystem(), MergeStepStatus.SKIPPED,
-			    String.format(MergeConstants.INFO_STEP_SKIPPED, failed.getSystem()));
-		}
 		mergeTransactionLogDao.markFailed(transactionId);
 	}
 	
