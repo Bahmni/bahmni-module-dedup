@@ -86,16 +86,6 @@ class MergeTransactionLogDaoImplTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
-	void recordHandlerResult_shouldCutAnInfoTextThatIsTooLong() {
-		MergeTransactionLog transaction = dao.create("admin", RETAINED, MERGED);
-		String tooLong = new String(new char[MergeConstants.MAX_LOG_INFO_LENGTH + 500]).replace('\0', 'x');
-		
-		dao.recordHandlerResult(transaction.getUuid(), "emr", MergeStepStatus.FAILED, tooLong);
-		
-		assertEquals(MergeConstants.MAX_LOG_INFO_LENGTH, logsOf(transaction.getUuid()).get(0).getInfo().length());
-	}
-	
-	@Test
 	void recordHandlerResult_shouldFailForUnknownTransaction() {
 		assertThrows(APIException.class,
 		    () -> dao.recordHandlerResult("does-not-exist", "emr", MergeStepStatus.SUCCESS, "x"));

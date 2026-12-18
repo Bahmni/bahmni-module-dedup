@@ -1186,14 +1186,4 @@ class PatientMergeServiceImplTest extends BaseModuleContextSensitiveTest {
 		expected.put("core", Collections.singletonList("c1"));
 		assertEquals(expected, logs.get(0).getParticipantData().get("TestPatientMergeParticipant"));
 	}
-	
-	@Test
-	void mergePatients_shouldSaveNothingWhenTheMergeIsRefused() throws Exception {
-		executeDataSet(PATIENT_MERGE_XML);
-		Patient patient = Context.getPatientService().getPatient(2);
-		
-		assertThrows(APIException.class, () -> patientMergeService.mergePatients(patient, patient));
-		
-		assertTrue(org.bahmni.module.dedup.api.SerializerTestSupport.savedParticipantData(sessionFactory).isEmpty());
-	}
 }

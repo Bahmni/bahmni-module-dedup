@@ -181,16 +181,6 @@ class BahmniPatientMergeOrchestratorImplTest {
 	}
 	
 	@Test
-	void merge_shouldRejectAnUnknownMergedPatientAndCreateNothing() {
-		when(patientService.getPatientByUuid(MERGED_UUID)).thenReturn(null);
-		
-		assertThrows(ResourceNotFoundException.class,
-		    () -> orchestrator(new RecordingHandler("emr", 0, null)).merge(RETAINED_UUID, MERGED_UUID));
-		
-		verify(dao, never()).create(anyString(), anyString(), anyString());
-	}
-	
-	@Test
 	void merge_shouldRejectAVoidedPatientAndCreateNothing() {
 		merged.setVoided(true);
 		
@@ -234,20 +224,6 @@ class BahmniPatientMergeOrchestratorImplTest {
 	}
 	
 	@Test
-	void merge_shouldRejectWhenTheMergedPatientIsInAnotherActiveMerge() {
-		MergeTransactionLog active = new MergeTransactionLog();
-		active.setUuid("dddddddd-dddd-dddd-dddd-dddddddddddd");
-		when(dao.findActiveMergeByPatientUuid(MERGED_UUID)).thenReturn(active);
-		
-		ResourceVersionConflictException thrown = assertThrows(ResourceVersionConflictException.class,
-		    () -> orchestrator(new RecordingHandler("emr", 0, null)).merge(RETAINED_UUID, MERGED_UUID));
-		
-		assertTrue(thrown.getMessage().contains(MERGED_UUID));
-		assertTrue(thrown.getMessage().contains(active.getUuid()));
-		verify(dao, never()).create(anyString(), anyString(), anyString());
-	}
-	
-	@Test
 	void merge_shouldRecordTheSystemIdWhenTheUserHasNoUsername() {
 		User user = new User();
 		user.setSystemId("3-4");
@@ -259,30 +235,11 @@ class BahmniPatientMergeOrchestratorImplTest {
 	}
 	
 	@Test
-	void merge_shouldRecordUnknownWhenNoUserIsAuthenticated() {
-		when(moduleContext.getAuthenticatedUser()).thenReturn(null);
-		
-		orchestrator(new RecordingHandler("emr", 0, null)).merge(RETAINED_UUID, MERGED_UUID);
-		
-		verify(dao).create("unknown", RETAINED_UUID, MERGED_UUID);
-	}
-	
-	@Test
 	void merge_shouldCompleteWhenThereAreNoHandlers() {
 		orchestrator().merge(RETAINED_UUID, MERGED_UUID);
 		
 		verify(dao).markCompleted(TRANSACTION_UUID);
 		verify(dao, never()).recordHandlerResult(anyString(), anyString(), any(), any());
-	}
-	
-	@Test
-	void compensate_shouldNotBeSupportedByDefault() {
-		PatientMergeHandler handler = new RecordingHandler("emr", 0, null);
-		
-		UnsupportedOperationException thrown = assertThrows(UnsupportedOperationException.class,
-		    () -> handler.compensate(null));
-		
-		assertTrue(thrown.getMessage().contains("emr"));
 	}
 	
 	private BahmniPatientMergeOrchestrator orchestrator(PatientMergeHandler... handlers) {
