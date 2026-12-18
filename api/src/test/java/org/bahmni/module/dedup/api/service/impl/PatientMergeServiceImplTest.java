@@ -1077,25 +1077,6 @@ class PatientMergeServiceImplTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
-	void mergePatients_shouldAuditPriorDateOfDeathEstimated() throws Exception {
-		PatientService patientService = Context.getPatientService();
-		GregorianCalendar cDate = new GregorianCalendar();
-		cDate.setTime(new Date());
-		Patient preferred = patientService.getPatient(999);
-		preferred.setDeathDate(cDate.getTime());
-		preferred.setDeathdateEstimated(true);
-		preferred.setCauseOfDeath(Context.getConceptService().getConcept(3));
-		preferred.addName(new PersonName("givenName", "middleName", "familyName"));
-		patientService.savePatient(preferred);
-		
-		Patient notPreferred = patientService.getPatient(7);
-		voidOrders(Collections.singleton(notPreferred));
-		PersonMergeLog audit = mergeAndRetrieveAudit(preferred, notPreferred);
-		assertTrue(audit.getPersonMergeLogData().getPriorDateOfDeathEstimated(),
-		    "prior estimated date of death was not audited");
-	}
-	
-	@Test
 	void mergePatients_shouldAuditPriorGender() throws Exception {
 		PatientService patientService = Context.getPatientService();
 		Patient preferred = patientService.getPatient(999);

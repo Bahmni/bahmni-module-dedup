@@ -384,9 +384,9 @@ public class PatientMergeServiceImpl implements PatientMergeService {
 				log.debug("Merging address " + newAddress.getPersonAddressId() + " to " + preferred.getPatientId());
 			}
 		}
-
+		
 		// Commented out: person attributes are already merged by mergePersonAttributes()
-
+		
 		// for (PersonAttribute attr : notPreferred.getAttributes()) {
 		// 	if (!attr.getVoided()) {
 		// 		PersonAttribute tmpAttr = attr.copy();
@@ -398,14 +398,14 @@ public class PatientMergeServiceImpl implements PatientMergeService {
 		// }
 		//
 		// Commented out: gender is already merged by mergeGenderInformation().
-        //
+		//
 		// mergedData.setPriorGender(preferred.getGender());
 		// if (!"M".equals(preferred.getGender()) && !"F".equals(preferred.getGender())) {
 		// 	preferred.setGender(notPreferred.getGender());
 		// }
 		//
 		// Commented out: date of birth is already merged by mergeDateOfBirth().
-        //
+		//
 		// mergedData.setPriorDateOfBirth(preferred.getBirthdate());
 		// mergedData.setPriorDateOfBirthEstimated(preferred.getBirthdateEstimated());
 		// if (preferred.getBirthdate() == null
@@ -416,7 +416,7 @@ public class PatientMergeServiceImpl implements PatientMergeService {
 		//
 		// Commented out: date of death, its estimated flag and the cause of death are already merged by
 		// mergeDateOfDeath().
-        //
+		//
 		// mergedData.setPriorDateOfDeathEstimated(preferred.getDeathdateEstimated());
 		// if (preferred.getDeathdateEstimated() == null) {
 		// 	preferred.setDeathdateEstimated(notPreferred.getDeathdateEstimated());

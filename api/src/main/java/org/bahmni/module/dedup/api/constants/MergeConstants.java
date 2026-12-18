@@ -20,7 +20,7 @@ public final class MergeConstants {
 	public static final String MERGE_PATIENTS_PRIVILEGE = "Merge Patients";
 	
 	public static final String SYSTEM_EMR = "emr";
-
+	
 	public static final List<String> ATTRIBUTES_NOT_OVERRIDDEN = Collections
 	        .unmodifiableList(Arrays.asList("phoneNumber", "email"));
 	
