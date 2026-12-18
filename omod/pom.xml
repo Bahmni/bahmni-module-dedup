@@ -127,6 +127,14 @@
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-dependency-plugin</artifactId>
+				<executions>
+					<!-- Move the parent's "Expand resources" unpack to prepare-package:
+						 the api module is only a directory during "test", which unpack cannot read. -->
+					<execution>
+						<id>Expand resources</id>
+						<phase>prepare-package</phase>
+					</execution>
+				</executions>
 			</plugin>
 		</plugins>
 	</build>

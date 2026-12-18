@@ -35,6 +35,21 @@
     <!-- Hibernate mapping files -->
     <mappingFiles>
         PatientDuplicateSuppression.hbm.xml
-    </mappingFiles>
+        MergeTransactionLog.hbm.xml
+        MergeTransactionDetailLog.hbm.xml
+        ParticipantMergeDataLog.hbm.xml
+     </mappingFiles>
+
+    <privilege>
+        <name>Merge Patients</name>
+        <description>Able to merge one patient record into another through the merge orchestrator</description>
+    </privilege>
+    <!-- //todo why whitelist type   -->
+    <!-- The XStream serializer only reads/writes whitelisted types; this one is stored in participant_merge_data_log -->
+    <globalProperty>
+        <property>dedup.serializer.whitelist.types</property>
+        <defaultValue>org.bahmni.module.dedup.api.model.ParticipantMergeLogData</defaultValue>
+        <description>Types of this module the OpenMRS XStream serializer may (de)serialize</description>
+    </globalProperty>
 
 </module>
