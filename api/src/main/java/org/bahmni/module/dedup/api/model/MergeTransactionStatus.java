@@ -9,7 +9,8 @@
 package org.bahmni.module.dedup.api.model;
 
 public enum MergeTransactionStatus {
-	STARTED,
+	PENDING,
+	IN_PROGRESS,
 	COMPLETED,
 	FAILED
 }

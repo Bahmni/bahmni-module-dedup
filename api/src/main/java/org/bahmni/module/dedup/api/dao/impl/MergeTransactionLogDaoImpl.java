@@ -15,17 +15,23 @@ import org.bahmni.module.dedup.api.model.MergeTransactionLog;
 import org.bahmni.module.dedup.api.model.MergeTransactionDetailLog;
 import org.bahmni.module.dedup.api.model.MergeTransactionStatus;
 import org.hibernate.SessionFactory;
+import org.openmrs.Patient;
+import org.openmrs.User;
 import org.openmrs.api.APIException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 
 @Component("bahmniMergeTransactionDao")
 public class MergeTransactionLogDaoImpl implements MergeTransactionLogDao {
+	
+	private static final List<MergeTransactionStatus> ACTIVE_STATUSES = Arrays.asList(MergeTransactionStatus.PENDING,
+	    MergeTransactionStatus.IN_PROGRESS);
 	
 	private final SessionFactory sessionFactory;
 	
@@ -36,13 +42,13 @@ public class MergeTransactionLogDaoImpl implements MergeTransactionLogDao {
 	
 	@Override
 	@Transactional
-	public MergeTransactionLog create(String requester, String retainedPatientUuid, String mergedPatientUuid) {
+	public MergeTransactionLog create(User requester, Patient retainedPatient, Patient mergedPatient) {
 		MergeTransactionLog transaction = new MergeTransactionLog();
 		transaction.setRequester(requester);
-		transaction.setRetainedPatientUuid(retainedPatientUuid);
-		transaction.setMergedPatientUuid(mergedPatientUuid);
+		transaction.setRetainedPatient(retainedPatient);
+		transaction.setMergedPatient(mergedPatient);
 		transaction.setDateStarted(new Date());
-		transaction.setStatus(MergeTransactionStatus.STARTED);
+		transaction.setStatus(MergeTransactionStatus.PENDING);
 		sessionFactory.getCurrentSession().save(transaction);
 		return transaction;
 	}
@@ -62,14 +68,23 @@ public class MergeTransactionLogDaoImpl implements MergeTransactionLogDao {
 	
 	@Override
 	@Transactional
+	public void markInProgress(String transactionUuid) {
+		MergeTransactionLog transaction = requireByUuid(transactionUuid);
+		if (transaction.getStatus() == MergeTransactionStatus.PENDING) {
+			updateMergeStatus(transaction, MergeTransactionStatus.IN_PROGRESS);
+		}
+	}
+	
+	@Override
+	@Transactional
 	public void markCompleted(String transactionUuid) {
-		close(transactionUuid, MergeTransactionStatus.COMPLETED);
+		updateMergeStatus(requireByUuid(transactionUuid), MergeTransactionStatus.COMPLETED);
 	}
 	
 	@Override
 	@Transactional
 	public void markFailed(String transactionUuid) {
-		close(transactionUuid, MergeTransactionStatus.FAILED);
+		updateMergeStatus(requireByUuid(transactionUuid), MergeTransactionStatus.FAILED);
 	}
 	
 	@Override
@@ -82,20 +97,21 @@ public class MergeTransactionLogDaoImpl implements MergeTransactionLogDao {
 	
 	@Override
 	@Transactional(readOnly = true)
-	public MergeTransactionLog findActiveMergeByPatientUuid(String patientUuid) {
+	public MergeTransactionLog findActiveMergeByPatient(Patient patient) {
 		List<MergeTransactionLog> found = sessionFactory.getCurrentSession()
-		        .createQuery("from MergeTransactionLog t where t.status = :status "
-		                + "and (t.retainedPatientUuid = :patientUuid or t.mergedPatientUuid = :patientUuid) order by t.id",
+		        .createQuery(
+		            "from MergeTransactionLog t where t.status in (:statuses) "
+		                    + "and (t.retainedPatient = :patient or t.mergedPatient = :patient) order by t.id",
 		            MergeTransactionLog.class)
-		        .setParameter("status", MergeTransactionStatus.STARTED).setParameter("patientUuid", patientUuid)
-		        .setMaxResults(1).list();
+		        .setParameterList("statuses", ACTIVE_STATUSES).setParameter("patient", patient).setMaxResults(1).list();
 		return found.isEmpty() ? null : found.get(0);
 	}
 	
-	private void close(String transactionUuid, MergeTransactionStatus status) {
-		MergeTransactionLog transaction = requireByUuid(transactionUuid);
+	private void updateMergeStatus(MergeTransactionLog transaction, MergeTransactionStatus status) {
 		transaction.setStatus(status);
-		transaction.setDateCompleted(new Date());
+		if (status == MergeTransactionStatus.COMPLETED || status == MergeTransactionStatus.FAILED) {
+			transaction.setDateCompleted(new Date());
+		}
 		sessionFactory.getCurrentSession().saveOrUpdate(transaction);
 	}
 	

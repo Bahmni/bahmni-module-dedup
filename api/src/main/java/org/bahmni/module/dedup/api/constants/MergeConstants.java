@@ -24,11 +24,7 @@ public final class MergeConstants {
 	public static final List<String> ATTRIBUTES_NOT_OVERRIDDEN = Collections
 	        .unmodifiableList(Arrays.asList("phoneNumber", "email"));
 	
-	public static final int MAX_LOG_INFO_LENGTH = 1000;
-	
 	public static final String INFO_EMR_MERGE_COMPLETED = "emr merge completed";
-	
-	public static final String REQUESTER_UNKNOWN = "unknown";
 	
 	public static final String OPERATION_MERGE = "$merge";
 	
@@ -52,7 +48,13 @@ public final class MergeConstants {
 	
 	public static final String MSG_MERGE_SUCCEEDED = "Successfully merged Patient/%s into Patient/%s.";
 	
-	public static final String ERR_PRIVILEGE_REQUIRED = "The '%s' privilege is required to merge patients";
+	public static final String ERR_INSUFFICIENT_PRIVILEGE = "Insufficient privilege";
+	
+	public static final String LOG_PRIVILEGE_DENIED = "Merge denied: user '%s' lacks the '%s' privilege";
+	
+	public static final String LOG_HANDLER_STARTED = "Merge %s: calling the '%s' handler";
+	
+	public static final String LOG_HANDLER_SUCCEEDED = "Merge %s: the '%s' handler succeeded: %s";
 	
 	public static final String ERR_PATIENT_PARAMETER_REQUIRED = "The %s is required";
 	
@@ -65,10 +67,6 @@ public final class MergeConstants {
 	public static final String ERR_PATIENT_IN_ACTIVE_MERGE = "Patient %s is already part of an active merge (merge-transaction-id %s)";
 	
 	public static final String ERR_MERGE_FAILED = "Merge %s failed in '%s': %s";
-	
-	public static final String ERR_REFERENCE_REQUIRED = "Parameter '%s' with a reference to a Patient is required";
-	
-	public static final String ERR_REFERENCE_INVALID = "Parameter '%s' must be a reference like Patient/<uuid>, got: %s";
 	
 	public static final String ERR_COMPENSATION_UNSUPPORTED = "Compensation is not supported by the '%s' merge handler";
 	

@@ -51,8 +51,8 @@ public class PatientMergeResourceProvider implements IResourceProvider {
 	public Parameters merge(
 	        @OperationParam(name = MergeConstants.PARAM_SOURCE_PATIENT, min = 1, max = 1) Reference sourcePatient,
 	        @OperationParam(name = MergeConstants.PARAM_TARGET_PATIENT, min = 1, max = 1) Reference targetPatient) {
-		String sourceUuid = mapper.toPatientUuid(sourcePatient, MergeConstants.PARAM_SOURCE_PATIENT);
-		String targetUuid = mapper.toPatientUuid(targetPatient, MergeConstants.PARAM_TARGET_PATIENT);
+		String sourceUuid = mapper.toPatientUuid(sourcePatient);
+		String targetUuid = mapper.toPatientUuid(targetPatient);
 		
 		MergeTransactionLog transaction = orchestrator.merge(targetUuid, sourceUuid);
 		return mapper.toResponse(transaction.getUuid(), sourceUuid, targetUuid, fhirPatientService.get(targetUuid));

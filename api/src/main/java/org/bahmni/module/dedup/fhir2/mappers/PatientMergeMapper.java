@@ -8,8 +8,6 @@
  */
 package org.bahmni.module.dedup.fhir2.mappers;
 
-import ca.uhn.fhir.rest.server.exceptions.InvalidRequestException;
-import org.apache.commons.lang3.StringUtils;
 import org.bahmni.module.dedup.api.constants.MergeConstants;
 import org.hl7.fhir.r4.model.OperationOutcome;
 import org.hl7.fhir.r4.model.Parameters;
@@ -21,18 +19,8 @@ import org.springframework.stereotype.Component;
 @Component("bahmniPatientMergeMapper")
 public class PatientMergeMapper {
 	
-	public String toPatientUuid(Reference reference, String parameterName) {
-		if (reference == null || StringUtils.isBlank(reference.getReference())) {
-			throw new InvalidRequestException(String.format(MergeConstants.ERR_REFERENCE_REQUIRED, parameterName));
-		}
-		String resourceType = reference.getReferenceElement().getResourceType();
-		String uuid = reference.getReferenceElement().getIdPart();
-		if (StringUtils.isBlank(uuid)
-		        || (resourceType != null && !MergeConstants.RESOURCE_TYPE_PATIENT.equals(resourceType))) {
-			throw new InvalidRequestException(
-			        String.format(MergeConstants.ERR_REFERENCE_INVALID, parameterName, reference.getReference()));
-		}
-		return uuid;
+	public String toPatientUuid(Reference reference) {
+		return reference == null ? null : reference.getReferenceElement().getIdPart();
 	}
 	
 	public Parameters toResponse(String mergeTransactionId, String sourceUuid, String targetUuid, Patient mergedPatient) {

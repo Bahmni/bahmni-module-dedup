@@ -77,6 +77,8 @@ class BahmniPatientMergeOrchestratorImplTest {
 	
 	private final List<String> callOrder = new ArrayList<>();
 	
+	private User registrar;
+	
 	@BeforeEach
 	void setUp() {
 		retained = patient(1, RETAINED_UUID);
@@ -84,13 +86,13 @@ class BahmniPatientMergeOrchestratorImplTest {
 		when(patientService.getPatientByUuid(RETAINED_UUID)).thenReturn(retained);
 		when(patientService.getPatientByUuid(MERGED_UUID)).thenReturn(merged);
 		when(moduleContext.hasPrivilege(MergeConstants.MERGE_PATIENTS_PRIVILEGE)).thenReturn(true);
-		User user = new User();
-		user.setUsername("registrar");
-		when(moduleContext.getAuthenticatedUser()).thenReturn(user);
+		registrar = new User();
+		registrar.setUsername("registrar");
+		when(moduleContext.getAuthenticatedUser()).thenReturn(registrar);
 		
 		transaction = new MergeTransactionLog();
 		transaction.setUuid(TRANSACTION_UUID);
-		when(dao.create(anyString(), anyString(), anyString())).thenReturn(transaction);
+		when(dao.create(any(User.class), any(Patient.class), any(Patient.class))).thenReturn(transaction);
 		when(dao.getByUuid(TRANSACTION_UUID)).thenReturn(transaction);
 	}
 	
@@ -105,11 +107,13 @@ class BahmniPatientMergeOrchestratorImplTest {
 		assertSame(transaction, result);
 		assertEquals(Arrays.asList("online-appointment", "emr"), callOrder);
 		InOrder inOrder = inOrder(dao);
-		inOrder.verify(dao).create("registrar", RETAINED_UUID, MERGED_UUID);
+		inOrder.verify(dao).create(registrar, retained, merged);
 		inOrder.verify(dao).recordHandlerResult(TRANSACTION_UUID, "online-appointment", MergeStepStatus.SUCCESS,
 		    "online-appointment ok");
+		inOrder.verify(dao).markInProgress(TRANSACTION_UUID);
 		inOrder.verify(dao).recordHandlerResult(TRANSACTION_UUID, "emr", MergeStepStatus.SUCCESS, "emr ok");
 		inOrder.verify(dao).markCompleted(TRANSACTION_UUID);
+		verify(dao, times(1)).markInProgress(TRANSACTION_UUID);
 		verify(dao, never()).markFailed(anyString());
 	}
 	
@@ -121,7 +125,7 @@ class BahmniPatientMergeOrchestratorImplTest {
 		
 		MergeHandlerContext context = handler.context;
 		assertEquals(TRANSACTION_UUID, context.getMergeTransactionId());
-		assertEquals("registrar", context.getRequester());
+		assertSame(registrar, context.getRequester());
 		assertSame(retained, context.getPreferred());
 		assertSame(merged, context.getNotPreferred());
 	}
@@ -143,10 +147,23 @@ class BahmniPatientMergeOrchestratorImplTest {
 		InOrder inOrder = inOrder(dao);
 		inOrder.verify(dao).recordHandlerResult(TRANSACTION_UUID, "online-appointment", MergeStepStatus.SUCCESS,
 		    "online-appointment ok");
+		inOrder.verify(dao).markInProgress(TRANSACTION_UUID);
 		inOrder.verify(dao).recordHandlerResult(TRANSACTION_UUID, "emr", MergeStepStatus.FAILED, "conflicting appointment");
 		inOrder.verify(dao).markFailed(TRANSACTION_UUID);
 		verify(dao, times(2)).recordHandlerResult(anyString(), anyString(), any(MergeStepStatus.class), any());
 		verify(dao, never()).markCompleted(anyString());
+	}
+	
+	@Test
+	void merge_shouldNotMarkInProgressWhenTheFirstHandlerFails() {
+		RecordingHandler failing = new RecordingHandler("online-appointment", 0, new IllegalStateException("rejected"));
+		RecordingHandler never = new RecordingHandler("emr", 100, null);
+		
+		assertThrows(UnprocessableEntityException.class,
+		    () -> orchestrator(never, failing).merge(RETAINED_UUID, MERGED_UUID));
+		
+		verify(dao, never()).markInProgress(anyString());
+		verify(dao).markFailed(TRANSACTION_UUID);
 	}
 	
 	@Test
@@ -164,8 +181,10 @@ class BahmniPatientMergeOrchestratorImplTest {
 		when(moduleContext.hasPrivilege(MergeConstants.MERGE_PATIENTS_PRIVILEGE)).thenReturn(false);
 		RecordingHandler handler = new RecordingHandler("emr", 0, null);
 		
-		assertThrows(ForbiddenOperationException.class, () -> orchestrator(handler).merge(RETAINED_UUID, MERGED_UUID));
+		ForbiddenOperationException thrown = assertThrows(ForbiddenOperationException.class,
+		    () -> orchestrator(handler).merge(RETAINED_UUID, MERGED_UUID));
 		
+		assertEquals(MergeConstants.ERR_INSUFFICIENT_PRIVILEGE, thrown.getMessage());
 		verifyNoInteractions(dao);
 		assertTrue(callOrder.isEmpty());
 	}
@@ -177,7 +196,7 @@ class BahmniPatientMergeOrchestratorImplTest {
 		assertThrows(ResourceNotFoundException.class,
 		    () -> orchestrator(new RecordingHandler("emr", 0, null)).merge(RETAINED_UUID, MERGED_UUID));
 		
-		verify(dao, never()).create(anyString(), anyString(), anyString());
+		verify(dao, never()).create(any(User.class), any(Patient.class), any(Patient.class));
 	}
 	
 	@Test
@@ -187,7 +206,7 @@ class BahmniPatientMergeOrchestratorImplTest {
 		assertThrows(InvalidRequestException.class,
 		    () -> orchestrator(new RecordingHandler("emr", 0, null)).merge(RETAINED_UUID, MERGED_UUID));
 		
-		verify(dao, never()).create(anyString(), anyString(), anyString());
+		verify(dao, never()).create(any(User.class), any(Patient.class), any(Patient.class));
 	}
 	
 	@Test
@@ -196,7 +215,7 @@ class BahmniPatientMergeOrchestratorImplTest {
 		
 		assertThrows(InvalidRequestException.class, () -> orchestrator.merge(" ", MERGED_UUID));
 		assertThrows(InvalidRequestException.class, () -> orchestrator.merge(RETAINED_UUID, null));
-		verify(dao, never()).create(anyString(), anyString(), anyString());
+		verify(dao, never()).create(any(User.class), any(Patient.class), any(Patient.class));
 	}
 	
 	@Test
@@ -206,32 +225,32 @@ class BahmniPatientMergeOrchestratorImplTest {
 		assertThrows(InvalidRequestException.class,
 		    () -> orchestrator(new RecordingHandler("emr", 0, null)).merge(RETAINED_UUID, MERGED_UUID));
 		
-		verify(dao, never()).create(anyString(), anyString(), anyString());
+		verify(dao, never()).create(any(User.class), any(Patient.class), any(Patient.class));
 	}
 	
 	@Test
 	void merge_shouldRejectWhenTheRetainedPatientIsInAnotherActiveMerge() {
 		MergeTransactionLog active = new MergeTransactionLog();
 		active.setUuid("dddddddd-dddd-dddd-dddd-dddddddddddd");
-		when(dao.findActiveMergeByPatientUuid(RETAINED_UUID)).thenReturn(active);
+		when(dao.findActiveMergeByPatient(retained)).thenReturn(active);
 		
 		ResourceVersionConflictException thrown = assertThrows(ResourceVersionConflictException.class,
 		    () -> orchestrator(new RecordingHandler("emr", 0, null)).merge(RETAINED_UUID, MERGED_UUID));
 		
 		assertTrue(thrown.getMessage().contains(RETAINED_UUID));
 		assertTrue(thrown.getMessage().contains(active.getUuid()));
-		verify(dao, never()).create(anyString(), anyString(), anyString());
+		verify(dao, never()).create(any(User.class), any(Patient.class), any(Patient.class));
 	}
 	
 	@Test
-	void merge_shouldRecordTheSystemIdWhenTheUserHasNoUsername() {
-		User user = new User();
-		user.setSystemId("3-4");
-		when(moduleContext.getAuthenticatedUser()).thenReturn(user);
+	void merge_shouldRejectWithoutErrorWhenNobodyIsLoggedIn() {
+		when(moduleContext.hasPrivilege(MergeConstants.MERGE_PATIENTS_PRIVILEGE)).thenReturn(false);
+		when(moduleContext.getAuthenticatedUser()).thenReturn(null);
 		
-		orchestrator(new RecordingHandler("emr", 0, null)).merge(RETAINED_UUID, MERGED_UUID);
+		assertThrows(ForbiddenOperationException.class,
+		    () -> orchestrator(new RecordingHandler("emr", 0, null)).merge(RETAINED_UUID, MERGED_UUID));
 		
-		verify(dao).create("3-4", RETAINED_UUID, MERGED_UUID);
+		verifyNoInteractions(dao);
 	}
 	
 	@Test

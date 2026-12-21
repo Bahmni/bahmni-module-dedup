@@ -13,11 +13,16 @@ import org.bahmni.module.dedup.api.model.MergeStepStatus;
 import org.bahmni.module.dedup.api.model.MergeTransactionLog;
 import org.bahmni.module.dedup.api.model.MergeTransactionDetailLog;
 import org.bahmni.module.dedup.api.model.MergeTransactionStatus;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.openmrs.Patient;
+import org.openmrs.User;
 import org.openmrs.api.APIException;
+import org.openmrs.api.context.Context;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -27,14 +32,27 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class MergeTransactionLogDaoImplTest extends BaseModuleContextSensitiveTest {
 	
-	private static final String RETAINED = "11111111-1111-1111-1111-111111111111";
-	
-	private static final String MERGED = "22222222-2222-2222-2222-222222222222";
-	
-	private static final String OTHER = "33333333-3333-3333-3333-333333333333";
-	
 	@Autowired
 	private MergeTransactionLogDao dao;
+	
+	private User requester;
+	
+	private Patient retained;
+	
+	private Patient merged;
+	
+	private Patient other;
+	
+	private Patient another;
+	
+	@BeforeEach
+	void setUp() {
+		requester = Context.getAuthenticatedUser();
+		retained = Context.getPatientService().getPatient(2);
+		merged = Context.getPatientService().getPatient(6);
+		other = Context.getPatientService().getPatient(7);
+		another = Context.getPatientService().getPatient(8);
+	}
 	
 	@Autowired
 	private org.hibernate.SessionFactory sessionFactory;
@@ -47,15 +65,15 @@ class MergeTransactionLogDaoImplTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
-	void create_shouldSaveAStartedTransactionWithAUuid() {
-		MergeTransactionLog created = dao.create("admin", RETAINED, MERGED);
+	void create_shouldSaveAPendingTransactionWithAUuid() {
+		MergeTransactionLog created = dao.create(requester, retained, merged);
 		
 		MergeTransactionLog found = dao.getByUuid(created.getUuid());
 		assertNotNull(found);
-		assertEquals(MergeTransactionStatus.STARTED, found.getStatus());
-		assertEquals("admin", found.getRequester());
-		assertEquals(RETAINED, found.getRetainedPatientUuid());
-		assertEquals(MERGED, found.getMergedPatientUuid());
+		assertEquals(MergeTransactionStatus.PENDING, found.getStatus());
+		assertEquals(requester, found.getRequester());
+		assertEquals(retained, found.getRetainedPatient());
+		assertEquals(merged, found.getMergedPatient());
 		assertNotNull(found.getDateStarted());
 		assertNull(found.getDateCompleted());
 	}
@@ -67,7 +85,7 @@ class MergeTransactionLogDaoImplTest extends BaseModuleContextSensitiveTest {
 	
 	@Test
 	void recordHandlerResult_shouldKeepRowsInTheOrderTheyWereWritten() {
-		MergeTransactionLog transaction = dao.create("admin", RETAINED, MERGED);
+		MergeTransactionLog transaction = dao.create(requester, retained, merged);
 		
 		dao.recordHandlerResult(transaction.getUuid(), "online-appointment", MergeStepStatus.SUCCESS, "done");
 		dao.recordHandlerResult(transaction.getUuid(), "emr", MergeStepStatus.FAILED, "conflict");
@@ -86,6 +104,18 @@ class MergeTransactionLogDaoImplTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
+	void recordHandlerResult_shouldStoreALongInfoWithoutCuttingIt() {
+		MergeTransactionLog transaction = dao.create(requester, retained, merged);
+		String longInfo = String.join("", Collections.nCopies(500, "conflict-detail; "));
+		
+		dao.recordHandlerResult(transaction.getUuid(), "emr", MergeStepStatus.FAILED, longInfo);
+		sessionFactory.getCurrentSession().flush();
+		sessionFactory.getCurrentSession().clear();
+		
+		assertEquals(longInfo, logsOf(transaction.getUuid()).get(0).getInfo());
+	}
+	
+	@Test
 	void recordHandlerResult_shouldFailForUnknownTransaction() {
 		assertThrows(APIException.class,
 		    () -> dao.recordHandlerResult("does-not-exist", "emr", MergeStepStatus.SUCCESS, "x"));
@@ -93,8 +123,8 @@ class MergeTransactionLogDaoImplTest extends BaseModuleContextSensitiveTest {
 	
 	@Test
 	void recordHandlerResult_shouldKeepRowsPerTransaction() {
-		MergeTransactionLog first = dao.create("admin", RETAINED, MERGED);
-		MergeTransactionLog second = dao.create("admin", OTHER, "44444444-4444-4444-4444-444444444444");
+		MergeTransactionLog first = dao.create(requester, retained, merged);
+		MergeTransactionLog second = dao.create(requester, other, another);
 		dao.recordHandlerResult(first.getUuid(), "emr", MergeStepStatus.SUCCESS, "a");
 		dao.recordHandlerResult(second.getUuid(), "emr", MergeStepStatus.SUCCESS, "b");
 		
@@ -103,8 +133,38 @@ class MergeTransactionLogDaoImplTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
+	void markInProgress_shouldMovePendingToInProgressWithoutCompletionDate() {
+		MergeTransactionLog transaction = dao.create(requester, retained, merged);
+		
+		dao.markInProgress(transaction.getUuid());
+		
+		MergeTransactionLog found = dao.getByUuid(transaction.getUuid());
+		assertEquals(MergeTransactionStatus.IN_PROGRESS, found.getStatus());
+		assertNull(found.getDateCompleted());
+	}
+	
+	@Test
+	void markInProgress_shouldNotReopenAFinishedTransaction() {
+		MergeTransactionLog completed = dao.create(requester, retained, merged);
+		dao.markCompleted(completed.getUuid());
+		MergeTransactionLog failed = dao.create(requester, other, another);
+		dao.markFailed(failed.getUuid());
+		
+		dao.markInProgress(completed.getUuid());
+		dao.markInProgress(failed.getUuid());
+		
+		assertEquals(MergeTransactionStatus.COMPLETED, dao.getByUuid(completed.getUuid()).getStatus());
+		assertEquals(MergeTransactionStatus.FAILED, dao.getByUuid(failed.getUuid()).getStatus());
+	}
+	
+	@Test
+	void markInProgress_shouldFailForUnknownTransaction() {
+		assertThrows(APIException.class, () -> dao.markInProgress("does-not-exist"));
+	}
+	
+	@Test
 	void markCompleted_shouldSetStatusAndCompletionDate() {
-		MergeTransactionLog transaction = dao.create("admin", RETAINED, MERGED);
+		MergeTransactionLog transaction = dao.create(requester, retained, merged);
 		
 		dao.markCompleted(transaction.getUuid());
 		
@@ -115,7 +175,7 @@ class MergeTransactionLogDaoImplTest extends BaseModuleContextSensitiveTest {
 	
 	@Test
 	void markFailed_shouldSetStatusAndCompletionDate() {
-		MergeTransactionLog transaction = dao.create("admin", RETAINED, MERGED);
+		MergeTransactionLog transaction = dao.create(requester, retained, merged);
 		
 		dao.markFailed(transaction.getUuid());
 		
@@ -130,29 +190,38 @@ class MergeTransactionLogDaoImplTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
-	void findActiveMergeByPatientUuid_shouldFindThePatientInEitherRole() {
-		MergeTransactionLog transaction = dao.create("admin", RETAINED, MERGED);
+	void findActiveMergeByPatient_shouldFindThePatientInEitherRole() {
+		MergeTransactionLog transaction = dao.create(requester, retained, merged);
 		
-		assertEquals(transaction.getUuid(), dao.findActiveMergeByPatientUuid(RETAINED).getUuid());
-		assertEquals(transaction.getUuid(), dao.findActiveMergeByPatientUuid(MERGED).getUuid());
+		assertEquals(transaction.getUuid(), dao.findActiveMergeByPatient(retained).getUuid());
+		assertEquals(transaction.getUuid(), dao.findActiveMergeByPatient(merged).getUuid());
 	}
 	
 	@Test
-	void findActiveMergeByPatientUuid_shouldReturnNullForAPatientInNoMerge() {
-		dao.create("admin", RETAINED, MERGED);
+	void findActiveMergeByPatient_shouldFindAnInProgressTransaction() {
+		MergeTransactionLog transaction = dao.create(requester, retained, merged);
+		dao.markInProgress(transaction.getUuid());
 		
-		assertNull(dao.findActiveMergeByPatientUuid(OTHER));
+		assertEquals(transaction.getUuid(), dao.findActiveMergeByPatient(retained).getUuid());
+		assertEquals(transaction.getUuid(), dao.findActiveMergeByPatient(merged).getUuid());
 	}
 	
 	@Test
-	void findActiveMergeByPatientUuid_shouldIgnoreFinishedTransactions() {
-		MergeTransactionLog completed = dao.create("admin", RETAINED, MERGED);
+	void findActiveMergeByPatient_shouldReturnNullForAPatientInNoMerge() {
+		dao.create(requester, retained, merged);
+		
+		assertNull(dao.findActiveMergeByPatient(other));
+	}
+	
+	@Test
+	void findActiveMergeByPatient_shouldIgnoreFinishedTransactions() {
+		MergeTransactionLog completed = dao.create(requester, retained, merged);
 		dao.markCompleted(completed.getUuid());
-		MergeTransactionLog failed = dao.create("admin", OTHER, "44444444-4444-4444-4444-444444444444");
+		MergeTransactionLog failed = dao.create(requester, other, another);
 		dao.markFailed(failed.getUuid());
 		
-		assertNull(dao.findActiveMergeByPatientUuid(RETAINED));
-		assertNull(dao.findActiveMergeByPatientUuid(MERGED));
-		assertNull(dao.findActiveMergeByPatientUuid(OTHER));
+		assertNull(dao.findActiveMergeByPatient(retained));
+		assertNull(dao.findActiveMergeByPatient(merged));
+		assertNull(dao.findActiveMergeByPatient(other));
 	}
 }

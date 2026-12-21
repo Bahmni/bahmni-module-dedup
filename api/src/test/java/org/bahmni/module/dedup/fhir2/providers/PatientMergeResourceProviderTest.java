@@ -10,7 +10,6 @@ package org.bahmni.module.dedup.fhir2.providers;
 
 import ca.uhn.fhir.rest.server.exceptions.UnprocessableEntityException;
 import ca.uhn.fhir.rest.server.exceptions.ForbiddenOperationException;
-import ca.uhn.fhir.rest.server.exceptions.InvalidRequestException;
 import ca.uhn.fhir.rest.server.exceptions.ResourceVersionConflictException;
 import org.bahmni.module.dedup.api.model.MergeTransactionLog;
 import org.bahmni.module.dedup.api.service.BahmniPatientMergeOrchestrator;
@@ -33,7 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -115,11 +113,5 @@ class PatientMergeResourceProviderTest {
 		provider.merge(new Reference(SOURCE), new Reference(TARGET));
 		
 		verify(orchestrator).merge(TARGET, SOURCE);
-	}
-	
-	@Test
-	void merge_shouldRejectAnInvalidReferenceBeforeCallingTheOrchestrator() {
-		assertThrows(InvalidRequestException.class, () -> provider.merge(null, new Reference("Patient/" + TARGET)));
-		verifyNoInteractions(orchestrator);
 	}
 }

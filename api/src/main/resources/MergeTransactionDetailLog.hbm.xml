@@ -33,7 +33,7 @@
             </type>
         </property>
 
-        <property name="info" type="java.lang.String" column="info" length="1000"/>
+        <property name="info" type="materialized_clob" column="info"/>
 
     </class>
 </hibernate-mapping>

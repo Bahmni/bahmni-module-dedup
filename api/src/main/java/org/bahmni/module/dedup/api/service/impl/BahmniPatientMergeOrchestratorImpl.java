@@ -60,8 +60,9 @@ public class BahmniPatientMergeOrchestratorImpl implements BahmniPatientMergeOrc
 	@Override
 	public MergeTransactionLog merge(String retainedPatientUuid, String mergedPatientUuid) {
 		if (!moduleContext.hasPrivilege(MergeConstants.MERGE_PATIENTS_PRIVILEGE)) {
-			throw new ForbiddenOperationException(
-			        String.format(MergeConstants.ERR_PRIVILEGE_REQUIRED, MergeConstants.MERGE_PATIENTS_PRIVILEGE));
+			log.warn(String.format(MergeConstants.LOG_PRIVILEGE_DENIED, moduleContext.getAuthenticatedUser(),
+			    MergeConstants.MERGE_PATIENTS_PRIVILEGE));
+			throw new ForbiddenOperationException(MergeConstants.ERR_INSUFFICIENT_PRIVILEGE);
 		}
 		Patient retained = requireActivePatient(retainedPatientUuid, MergeConstants.PARAM_TARGET_PATIENT);
 		Patient merged = requireActivePatient(mergedPatientUuid, MergeConstants.PARAM_SOURCE_PATIENT);
@@ -71,22 +72,25 @@ public class BahmniPatientMergeOrchestratorImpl implements BahmniPatientMergeOrc
 		rejectIfInActiveMerge(retained);
 		rejectIfInActiveMerge(merged);
 		
-		String requester = requesterName();
-		MergeTransactionLog transaction = mergeTransactionLogDao.create(requester, retained.getUuid(), merged.getUuid());
+		User requester = moduleContext.getAuthenticatedUser();
+		MergeTransactionLog transaction = mergeTransactionLogDao.create(requester, retained, merged);
 		String transactionId = transaction.getUuid();
 		MergeHandlerContext context = new MergeHandlerContext(retained, merged, transactionId, requester);
 		
-		runHandlers(transactionId, context);
+		mergePatientsAcrossSystems(transactionId, context);
 		mergeTransactionLogDao.markCompleted(transactionId);
 		return mergeTransactionLogDao.getByUuid(transactionId);
 	}
 	
-	private void runHandlers(String transactionId, MergeHandlerContext context) {
+	private void mergePatientsAcrossSystems(String transactionId, MergeHandlerContext context) {
+		boolean markedInProgress = false;
 		for (PatientMergeHandler handler : handlers) {
 			try {
+				log.info(String.format(MergeConstants.LOG_HANDLER_STARTED, transactionId, handler.getSystem()));
 				String info = handler.merge(context);
 				mergeTransactionLogDao.recordHandlerResult(transactionId, handler.getSystem(), MergeStepStatus.SUCCESS,
 				    info);
+				log.info(String.format(MergeConstants.LOG_HANDLER_SUCCEEDED, transactionId, handler.getSystem(), info));
 			}
 			catch (RuntimeException e) {
 				log.error("Merge " + transactionId + " failed in '" + handler.getSystem() + "'", e);
@@ -94,6 +98,10 @@ public class BahmniPatientMergeOrchestratorImpl implements BahmniPatientMergeOrc
 				throw new UnprocessableEntityException(
 				        String.format(MergeConstants.ERR_MERGE_FAILED, transactionId, handler.getSystem(), e.getMessage()),
 				        e);
+			}
+			if (!markedInProgress) {
+				mergeTransactionLogDao.markInProgress(transactionId);
+				markedInProgress = true;
 			}
 		}
 	}
@@ -119,18 +127,10 @@ public class BahmniPatientMergeOrchestratorImpl implements BahmniPatientMergeOrc
 	}
 	
 	private void rejectIfInActiveMerge(Patient patient) {
-		MergeTransactionLog active = mergeTransactionLogDao.findActiveMergeByPatientUuid(patient.getUuid());
+		MergeTransactionLog active = mergeTransactionLogDao.findActiveMergeByPatient(patient);
 		if (active != null) {
 			throw new ResourceVersionConflictException(
 			        String.format(MergeConstants.ERR_PATIENT_IN_ACTIVE_MERGE, patient.getUuid(), active.getUuid()));
 		}
-	}
-	
-	private String requesterName() {
-		User user = moduleContext.getAuthenticatedUser();
-		if (user == null) {
-			return MergeConstants.REQUESTER_UNKNOWN;
-		}
-		return StringUtils.defaultIfBlank(user.getUsername(), user.getSystemId());
 	}
 }

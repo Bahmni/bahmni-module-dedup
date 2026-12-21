@@ -10,6 +10,7 @@ package org.bahmni.module.dedup.api.spi;
 
 import lombok.Getter;
 import org.openmrs.Patient;
+import org.openmrs.User;
 
 @Getter
 public class MergeHandlerContext {
@@ -20,9 +21,9 @@ public class MergeHandlerContext {
 	
 	private final String mergeTransactionId;
 	
-	private final String requester;
+	private final User requester;
 	
-	public MergeHandlerContext(Patient preferred, Patient notPreferred, String mergeTransactionId, String requester) {
+	public MergeHandlerContext(Patient preferred, Patient notPreferred, String mergeTransactionId, User requester) {
 		this.preferred = preferred;
 		this.notPreferred = notPreferred;
 		this.mergeTransactionId = mergeTransactionId;

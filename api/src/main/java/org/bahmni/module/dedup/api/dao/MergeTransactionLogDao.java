@@ -11,13 +11,17 @@ package org.bahmni.module.dedup.api.dao;
 import org.bahmni.module.dedup.api.model.MergeStepStatus;
 import org.bahmni.module.dedup.api.model.MergeTransactionLog;
 import org.bahmni.module.dedup.api.model.MergeTransactionDetailLog;
+import org.openmrs.Patient;
+import org.openmrs.User;
 
 public interface MergeTransactionLogDao {
 	
-	MergeTransactionLog create(String requester, String retainedPatientUuid, String mergedPatientUuid);
+	MergeTransactionLog create(User requester, Patient retainedPatient, Patient mergedPatient);
 	
 	MergeTransactionDetailLog recordHandlerResult(String transactionUuid, String system, MergeStepStatus status,
 	        String info);
+	
+	void markInProgress(String transactionUuid);
 	
 	void markCompleted(String transactionUuid);
 	
@@ -25,5 +29,5 @@ public interface MergeTransactionLogDao {
 	
 	MergeTransactionLog getByUuid(String transactionUuid);
 	
-	MergeTransactionLog findActiveMergeByPatientUuid(String patientUuid);
+	MergeTransactionLog findActiveMergeByPatient(Patient patient);
 }

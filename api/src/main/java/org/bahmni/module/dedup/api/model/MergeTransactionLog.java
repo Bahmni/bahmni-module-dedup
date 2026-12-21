@@ -9,6 +9,8 @@
 package org.bahmni.module.dedup.api.model;
 
 import org.openmrs.BaseOpenmrsObject;
+import org.openmrs.Patient;
+import org.openmrs.User;
 
 import java.util.Date;
 
@@ -20,11 +22,11 @@ public class MergeTransactionLog extends BaseOpenmrsObject {
 	
 	private Date dateCompleted;
 	
-	private String requester;
+	private User requester;
 	
-	private String retainedPatientUuid;
+	private Patient retainedPatient;
 	
-	private String mergedPatientUuid;
+	private Patient mergedPatient;
 	
 	private MergeTransactionStatus status;
 	
@@ -54,28 +56,28 @@ public class MergeTransactionLog extends BaseOpenmrsObject {
 		this.dateCompleted = dateCompleted;
 	}
 	
-	public String getRequester() {
+	public User getRequester() {
 		return requester;
 	}
 	
-	public void setRequester(String requester) {
+	public void setRequester(User requester) {
 		this.requester = requester;
 	}
 	
-	public String getRetainedPatientUuid() {
-		return retainedPatientUuid;
+	public Patient getRetainedPatient() {
+		return retainedPatient;
 	}
 	
-	public void setRetainedPatientUuid(String retainedPatientUuid) {
-		this.retainedPatientUuid = retainedPatientUuid;
+	public void setRetainedPatient(Patient retainedPatient) {
+		this.retainedPatient = retainedPatient;
 	}
 	
-	public String getMergedPatientUuid() {
-		return mergedPatientUuid;
+	public Patient getMergedPatient() {
+		return mergedPatient;
 	}
 	
-	public void setMergedPatientUuid(String mergedPatientUuid) {
-		this.mergedPatientUuid = mergedPatientUuid;
+	public void setMergedPatient(Patient mergedPatient) {
+		this.mergedPatient = mergedPatient;
 	}
 	
 	public MergeTransactionStatus getStatus() {

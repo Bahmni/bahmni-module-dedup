@@ -16,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openmrs.Order;
 import org.openmrs.Patient;
+import org.openmrs.User;
 import org.openmrs.api.APIException;
 import org.openmrs.api.context.Context;
 import org.openmrs.serialization.SerializationException;
@@ -71,7 +72,7 @@ class EmrMergeHandlerTest extends BaseModuleContextSensitiveTest {
 			order.setVoided(true);
 		}
 		
-		String info = handler.merge(new MergeHandlerContext(preferred, notPreferred, null, "registrar"));
+		String info = handler.merge(new MergeHandlerContext(preferred, notPreferred, null, new User()));
 		
 		assertEquals("emr merge completed", info);
 		assertTrue(Context.getPersonService().getPerson(2).getVoided());
@@ -85,7 +86,7 @@ class EmrMergeHandlerTest extends BaseModuleContextSensitiveTest {
 	void merge_shouldPassTheMergeServiceFailureOn() {
 		Patient patient = Context.getPatientService().getPatient(2);
 		
-		assertThrows(APIException.class, () -> handler.merge(new MergeHandlerContext(patient, patient, null, "registrar")));
+		assertThrows(APIException.class, () -> handler.merge(new MergeHandlerContext(patient, patient, null, new User())));
 	}
 	
 	@Test
@@ -97,7 +98,7 @@ class EmrMergeHandlerTest extends BaseModuleContextSensitiveTest {
 		    any(Patient.class), anyList());
 		
 		APIException thrown = assertThrows(APIException.class,
-		    () -> new EmrMergeHandler(service).merge(new MergeHandlerContext(preferred, notPreferred, "tx-1", "registrar")));
+		    () -> new EmrMergeHandler(service).merge(new MergeHandlerContext(preferred, notPreferred, "tx-1", new User())));
 		
 		assertTrue(thrown.getMessage().contains("cannot serialize"));
 		verify(service).mergePatients(preferred, notPreferred, MergeConstants.ATTRIBUTES_NOT_OVERRIDDEN);

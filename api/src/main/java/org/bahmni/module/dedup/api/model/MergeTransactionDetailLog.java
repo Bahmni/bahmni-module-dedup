@@ -8,7 +8,6 @@
  */
 package org.bahmni.module.dedup.api.model;
 
-import org.bahmni.module.dedup.api.constants.MergeConstants;
 import org.openmrs.BaseOpenmrsObject;
 
 public class MergeTransactionDetailLog extends BaseOpenmrsObject {
@@ -62,8 +61,6 @@ public class MergeTransactionDetailLog extends BaseOpenmrsObject {
 	}
 	
 	public void setInfo(String info) {
-		this.info = info != null && info.length() > MergeConstants.MAX_LOG_INFO_LENGTH
-		        ? info.substring(0, MergeConstants.MAX_LOG_INFO_LENGTH)
-		        : info;
+		this.info = info;
 	}
 }

@@ -24,11 +24,9 @@
 
         <property name="dateStarted" type="java.util.Date" column="date_started" not-null="true" length="19"/>
         <property name="dateCompleted" type="java.util.Date" column="date_completed" length="19"/>
-        <property name="requester" type="java.lang.String" column="requester" length="255" not-null="true"/>
-        <property name="retainedPatientUuid" type="java.lang.String" column="retained_patient_uuid" length="38"
-                  not-null="true"/>
-        <property name="mergedPatientUuid" type="java.lang.String" column="merged_patient_uuid" length="38"
-                  not-null="true"/>
+        <many-to-one name="requester" class="org.openmrs.User" column="requester_id" not-null="true"/>
+        <many-to-one name="retainedPatient" class="org.openmrs.Patient" column="retained_patient_id" not-null="true"/>
+        <many-to-one name="mergedPatient" class="org.openmrs.Patient" column="merged_patient_id" not-null="true"/>
 
         <property name="status" column="status" length="20" not-null="true">
             <type name="org.hibernate.type.EnumType">

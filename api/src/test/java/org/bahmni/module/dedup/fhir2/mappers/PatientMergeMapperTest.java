@@ -8,7 +8,7 @@
  */
 package org.bahmni.module.dedup.fhir2.mappers;
 
-import ca.uhn.fhir.rest.server.exceptions.InvalidRequestException;
+import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.OperationOutcome;
 import org.hl7.fhir.r4.model.Parameters;
 import org.hl7.fhir.r4.model.Patient;
@@ -17,8 +17,9 @@ import org.hl7.fhir.r4.model.StringType;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PatientMergeMapperTest {
 	
@@ -52,19 +53,8 @@ class PatientMergeMapperTest {
 	void toPatientUuid_shouldAcceptAPatientReferenceAndABareUuid() {
 		PatientMergeMapper mapper = new PatientMergeMapper();
 		
-		assertEquals(SOURCE, mapper.toPatientUuid(new Reference("Patient/" + SOURCE), "source-patient"));
-		assertEquals(SOURCE, mapper.toPatientUuid(new Reference(SOURCE), "source-patient"));
-	}
-	
-	@Test
-	void toPatientUuid_shouldRejectMissingBlankOtherTypeAndIdlessReferences() {
-		PatientMergeMapper mapper = new PatientMergeMapper();
-		
-		assertThrows(InvalidRequestException.class, () -> mapper.toPatientUuid(null, "source-patient"));
-		assertThrows(InvalidRequestException.class, () -> mapper.toPatientUuid(new Reference(" "), "source-patient"));
-		assertThrows(InvalidRequestException.class,
-		    () -> mapper.toPatientUuid(new Reference("Practitioner/" + SOURCE), "source-patient"));
-		assertThrows(InvalidRequestException.class, () -> mapper.toPatientUuid(new Reference("Patient/"), "source-patient"));
+		assertEquals(SOURCE, mapper.toPatientUuid(new Reference("Patient/" + SOURCE)));
+		assertEquals(SOURCE, mapper.toPatientUuid(new Reference(SOURCE)));
 	}
 	
 	private static Parameters.ParametersParameterComponent param(Parameters parameters, String name) {
