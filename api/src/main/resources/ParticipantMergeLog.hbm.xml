@@ -14,9 +14,9 @@
         "http://www.hibernate.org/dtd/hibernate-mapping-3.0.dtd">
 <hibernate-mapping package="org.bahmni.module.dedup.api.model">
 
-    <class name="ParticipantMergeDataLog" table="participant_merge_data_log">
+    <class name="ParticipantMergeLog" table="participant_merge_log">
 
-        <id name="participantMergeDataLogId" type="java.lang.Integer" column="participant_merge_data_log_id">
+        <id name="participantMergeLogId" type="java.lang.Integer" column="participant_merge_log_id">
             <generator class="native"/>
         </id>
 

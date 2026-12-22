@@ -9,9 +9,9 @@
 package org.bahmni.module.dedup.api.dao;
 
 import org.bahmni.module.dedup.api.SerializerTestSupport;
-import org.bahmni.module.dedup.api.model.ParticipantMergeDataLog;
+import org.bahmni.module.dedup.api.model.ParticipantMergeLog;
 import org.bahmni.module.dedup.api.model.ParticipantMergeLogData;
-import org.bahmni.module.dedup.api.service.ParticipantMergeDataLogService;
+import org.bahmni.module.dedup.api.service.ParticipantMergeLogService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openmrs.Person;
@@ -27,10 +27,10 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-class ParticipantMergeDataLogDaoImplTest extends BaseModuleContextSensitiveTest {
+class ParticipantMergeLogDaoImplTest extends BaseModuleContextSensitiveTest {
 	
 	@Autowired
-	private ParticipantMergeDataLogService service;
+	private ParticipantMergeLogService service;
 	
 	@Autowired
 	private org.hibernate.SessionFactory sessionFactory;
@@ -48,7 +48,7 @@ class ParticipantMergeDataLogDaoImplTest extends BaseModuleContextSensitiveTest 
 		data.put("table_b", new java.util.ArrayList<>(Arrays.asList("2", "1")));
 		ParticipantMergeLogData logData = new ParticipantMergeLogData();
 		logData.addParticipantData("Participant 1", data);
-		ParticipantMergeDataLog log = new ParticipantMergeDataLog();
+		ParticipantMergeLog log = new ParticipantMergeLog();
 		log.setWinner(winner);
 		log.setLoser(loser);
 		log.setParticipantMergeLogData(logData);

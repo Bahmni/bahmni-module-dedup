@@ -32,11 +32,10 @@ public final class SerializerTestSupport {
 	
 	public static java.util.List<org.bahmni.module.dedup.api.model.ParticipantMergeLogData> savedParticipantData(
 	        org.hibernate.SessionFactory sessionFactory) throws Exception {
-		java.util.List<org.bahmni.module.dedup.api.model.ParticipantMergeDataLog> logs = sessionFactory.getCurrentSession()
-		        .createQuery("from ParticipantMergeDataLog", org.bahmni.module.dedup.api.model.ParticipantMergeDataLog.class)
-		        .list();
+		java.util.List<org.bahmni.module.dedup.api.model.ParticipantMergeLog> logs = sessionFactory.getCurrentSession()
+		        .createQuery("from ParticipantMergeLog", org.bahmni.module.dedup.api.model.ParticipantMergeLog.class).list();
 		java.util.List<org.bahmni.module.dedup.api.model.ParticipantMergeLogData> result = new java.util.ArrayList<>();
-		for (org.bahmni.module.dedup.api.model.ParticipantMergeDataLog log : logs) {
+		for (org.bahmni.module.dedup.api.model.ParticipantMergeLog log : logs) {
 			result.add(Context.getSerializationService().deserialize(log.getSerializedMergedData(),
 			    org.bahmni.module.dedup.api.model.ParticipantMergeLogData.class, SimpleXStreamSerializer.class));
 		}

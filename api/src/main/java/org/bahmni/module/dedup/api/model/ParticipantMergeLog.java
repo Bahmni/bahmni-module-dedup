@@ -11,11 +11,11 @@ package org.bahmni.module.dedup.api.model;
 import org.openmrs.BaseChangeableOpenmrsData;
 import org.openmrs.Person;
 
-public class ParticipantMergeDataLog extends BaseChangeableOpenmrsData {
+public class ParticipantMergeLog extends BaseChangeableOpenmrsData {
 	
 	private static final long serialVersionUID = 1L;
 	
-	private Integer participantMergeDataLogId;
+	private Integer participantMergeLogId;
 	
 	private Person winner;
 	
@@ -25,12 +25,12 @@ public class ParticipantMergeDataLog extends BaseChangeableOpenmrsData {
 	
 	private transient ParticipantMergeLogData participantMergeLogData;
 	
-	public Integer getParticipantMergeDataLogId() {
-		return participantMergeDataLogId;
+	public Integer getParticipantMergeLogId() {
+		return participantMergeLogId;
 	}
 	
-	public void setParticipantMergeDataLogId(Integer participantMergeDataLogId) {
-		this.participantMergeDataLogId = participantMergeDataLogId;
+	public void setParticipantMergeLogId(Integer participantMergeLogId) {
+		this.participantMergeLogId = participantMergeLogId;
 	}
 	
 	public Person getWinner() {
@@ -67,11 +67,11 @@ public class ParticipantMergeDataLog extends BaseChangeableOpenmrsData {
 	
 	@Override
 	public Integer getId() {
-		return getParticipantMergeDataLogId();
+		return getParticipantMergeLogId();
 	}
 	
 	@Override
 	public void setId(Integer id) {
-		setParticipantMergeDataLogId(id);
+		setParticipantMergeLogId(id);
 	}
 }

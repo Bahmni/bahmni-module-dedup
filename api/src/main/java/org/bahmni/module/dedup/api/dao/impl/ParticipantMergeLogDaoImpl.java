@@ -8,27 +8,27 @@
  */
 package org.bahmni.module.dedup.api.dao.impl;
 
-import org.bahmni.module.dedup.api.dao.ParticipantMergeDataLogDao;
-import org.bahmni.module.dedup.api.model.ParticipantMergeDataLog;
+import org.bahmni.module.dedup.api.dao.ParticipantMergeLogDao;
+import org.bahmni.module.dedup.api.model.ParticipantMergeLog;
 import org.hibernate.SessionFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-@Component("bahmniParticipantMergeDataLogDao")
-public class ParticipantMergeDataLogDaoImpl implements ParticipantMergeDataLogDao {
+@Component("bahmniParticipantMergeLogDao")
+public class ParticipantMergeLogDaoImpl implements ParticipantMergeLogDao {
 	
 	private final SessionFactory sessionFactory;
 	
 	@Autowired
-	public ParticipantMergeDataLogDaoImpl(@Qualifier("sessionFactory") SessionFactory sessionFactory) {
+	public ParticipantMergeLogDaoImpl(@Qualifier("sessionFactory") SessionFactory sessionFactory) {
 		this.sessionFactory = sessionFactory;
 	}
 	
 	@Override
 	@Transactional
-	public ParticipantMergeDataLog save(ParticipantMergeDataLog log) {
+	public ParticipantMergeLog save(ParticipantMergeLog log) {
 		sessionFactory.getCurrentSession().saveOrUpdate(log);
 		return log;
 	}

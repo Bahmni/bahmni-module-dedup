@@ -10,9 +10,9 @@ package org.bahmni.module.dedup.api.service.impl;
 
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
-import org.bahmni.module.dedup.api.model.ParticipantMergeDataLog;
+import org.bahmni.module.dedup.api.model.ParticipantMergeLog;
 import org.bahmni.module.dedup.api.model.ParticipantMergeLogData;
-import org.bahmni.module.dedup.api.service.ParticipantMergeDataLogService;
+import org.bahmni.module.dedup.api.service.ParticipantMergeLogService;
 import org.bahmni.module.dedup.api.service.PatientMergeService;
 import org.bahmni.module.dedup.api.spi.PatientMergeContext;
 import org.bahmni.module.dedup.api.spi.PatientMergeParticipant;
@@ -71,15 +71,15 @@ public class PatientMergeServiceImpl implements PatientMergeService {
 	
 	private final List<PatientMergeParticipant> mergeParticipants;
 	
-	private final ParticipantMergeDataLogService participantMergeDataLogService;
+	private final ParticipantMergeLogService participantMergeLogService;
 	
 	@Autowired
 	public PatientMergeServiceImpl(PatientService patientService, PersonService personService,
-	    List<PatientMergeParticipant> mergeParticipants, ParticipantMergeDataLogService participantMergeDataLogService) {
+	    List<PatientMergeParticipant> mergeParticipants, ParticipantMergeLogService participantMergeLogService) {
 		this.patientService = patientService;
 		this.personService = personService;
 		this.mergeParticipants = mergeParticipants;
-		this.participantMergeDataLogService = participantMergeDataLogService;
+		this.participantMergeLogService = participantMergeLogService;
 	}
 	
 	@Override
@@ -146,11 +146,11 @@ public class PatientMergeServiceImpl implements PatientMergeService {
 		ParticipantMergeLogData participantData = new ParticipantMergeLogData();
 		contexts.forEach((participant, context) -> participantData.addParticipantData(participant.getName(),
 		    context.getParticipantMergeData()));
-		ParticipantMergeDataLog participantMergeDataLog = new ParticipantMergeDataLog();
-		participantMergeDataLog.setWinner(preferred);
-		participantMergeDataLog.setLoser(notPreferred);
-		participantMergeDataLog.setParticipantMergeLogData(participantData);
-		participantMergeDataLogService.save(participantMergeDataLog);
+		ParticipantMergeLog participantMergeLog = new ParticipantMergeLog();
+		participantMergeLog.setWinner(preferred);
+		participantMergeLog.setLoser(notPreferred);
+		participantMergeLog.setParticipantMergeLogData(participantData);
+		participantMergeLogService.save(participantMergeLog);
 	}
 	
 	private void changeUserAssociations(Patient preferred, Person notPreferred, PersonMergeLogData mergedData) {

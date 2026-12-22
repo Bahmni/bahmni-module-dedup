@@ -6,11 +6,11 @@
  *
  * 			Copyright (C) Thoughtworks Inc.
  */
-package org.bahmni.module.dedup.api.service;
+package org.bahmni.module.dedup.api.dao;
 
-import org.bahmni.module.dedup.api.model.ParticipantMergeDataLog;
+import org.bahmni.module.dedup.api.model.ParticipantMergeLog;
 
-public interface ParticipantMergeDataLogService {
+public interface ParticipantMergeLogDao {
 	
-	ParticipantMergeDataLog save(ParticipantMergeDataLog log);
+	ParticipantMergeLog save(ParticipantMergeLog log);
 }

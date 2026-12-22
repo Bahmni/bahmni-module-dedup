@@ -160,16 +160,16 @@
     <changeSet id="dedup-2026-12-14-create-participant-merge-data-log" author="bahmni">
         <preConditions onFail="MARK_RAN">
             <not>
-                <tableExists tableName="participant_merge_data_log"/>
+                <tableExists tableName="participant_merge_log"/>
             </not>
         </preConditions>
         <comment>Same structure as person_merge_log: winner, loser and the serialized participant data</comment>
-        <createTable tableName="participant_merge_data_log">
-            <column name="participant_merge_data_log_id" type="INT" autoIncrement="true">
-                <constraints primaryKey="true" nullable="false" primaryKeyName="pk_participant_merge_data_log"/>
+        <createTable tableName="participant_merge_log">
+            <column name="participant_merge_log_id" type="INT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="pk_participant_merge_log"/>
             </column>
             <column name="uuid" type="CHAR(38)">
-                <constraints nullable="false" unique="true" uniqueConstraintName="uq_participant_merge_data_log_uuid"/>
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_participant_merge_log_uuid"/>
             </column>
             <column name="winner_person_id" type="INT">
                 <constraints nullable="false"/>
@@ -195,21 +195,21 @@
             <column name="date_voided" type="DATETIME"/>
             <column name="void_reason" type="VARCHAR(255)"/>
         </createTable>
-        <addForeignKeyConstraint baseTableName="participant_merge_data_log" baseColumnNames="winner_person_id"
+        <addForeignKeyConstraint baseTableName="participant_merge_log" baseColumnNames="winner_person_id"
                                  referencedTableName="person" referencedColumnNames="person_id"
-                                 constraintName="fk_participant_merge_data_log_winner"/>
-        <addForeignKeyConstraint baseTableName="participant_merge_data_log" baseColumnNames="loser_person_id"
+                                 constraintName="fk_participant_merge_log_winner"/>
+        <addForeignKeyConstraint baseTableName="participant_merge_log" baseColumnNames="loser_person_id"
                                  referencedTableName="person" referencedColumnNames="person_id"
-                                 constraintName="fk_participant_merge_data_log_loser"/>
-        <addForeignKeyConstraint baseTableName="participant_merge_data_log" baseColumnNames="creator"
+                                 constraintName="fk_participant_merge_log_loser"/>
+        <addForeignKeyConstraint baseTableName="participant_merge_log" baseColumnNames="creator"
                                  referencedTableName="users" referencedColumnNames="user_id"
-                                 constraintName="fk_participant_merge_data_log_creator"/>
-        <addForeignKeyConstraint baseTableName="participant_merge_data_log" baseColumnNames="changed_by"
+                                 constraintName="fk_participant_merge_log_creator"/>
+        <addForeignKeyConstraint baseTableName="participant_merge_log" baseColumnNames="changed_by"
                                  referencedTableName="users" referencedColumnNames="user_id"
-                                 constraintName="fk_participant_merge_data_log_changed_by"/>
-        <addForeignKeyConstraint baseTableName="participant_merge_data_log" baseColumnNames="voided_by"
+                                 constraintName="fk_participant_merge_log_changed_by"/>
+        <addForeignKeyConstraint baseTableName="participant_merge_log" baseColumnNames="voided_by"
                                  referencedTableName="users" referencedColumnNames="user_id"
-                                 constraintName="fk_participant_merge_data_log_voided_by"/>
+                                 constraintName="fk_participant_merge_log_voided_by"/>
     </changeSet>
 
 </databaseChangeLog>

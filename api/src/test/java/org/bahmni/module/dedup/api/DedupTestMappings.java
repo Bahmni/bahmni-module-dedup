@@ -15,7 +15,7 @@ import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 public class DedupTestMappings implements BeanFactoryPostProcessor {
 	
 	private static final String[] MAPPING_FILES = { "PatientDuplicateSuppression.hbm.xml", "MergeTransactionLog.hbm.xml",
-	        "MergeTransactionDetailLog.hbm.xml", "ParticipantMergeDataLog.hbm.xml" };
+	        "MergeTransactionDetailLog.hbm.xml", "ParticipantMergeLog.hbm.xml" };
 	
 	@Override
 	public void postProcessBeanFactory(ConfigurableListableBeanFactory beanFactory) throws BeansException {

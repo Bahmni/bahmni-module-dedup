@@ -9,9 +9,9 @@
 package org.bahmni.module.dedup.api.service.impl;
 
 import org.bahmni.module.dedup.api.constants.MergeConstants;
-import org.bahmni.module.dedup.api.dao.ParticipantMergeDataLogDao;
-import org.bahmni.module.dedup.api.model.ParticipantMergeDataLog;
-import org.bahmni.module.dedup.api.service.ParticipantMergeDataLogService;
+import org.bahmni.module.dedup.api.dao.ParticipantMergeLogDao;
+import org.bahmni.module.dedup.api.model.ParticipantMergeLog;
+import org.bahmni.module.dedup.api.service.ParticipantMergeLogService;
 import org.openmrs.api.APIException;
 import org.openmrs.api.context.Context;
 import org.openmrs.serialization.SerializationException;
@@ -22,19 +22,19 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Date;
 
-@Service("bahmniParticipantMergeDataLogService")
+@Service("bahmniParticipantMergeLogService")
 @Transactional
-public class ParticipantMergeDataLogServiceImpl implements ParticipantMergeDataLogService {
+public class ParticipantMergeLogServiceImpl implements ParticipantMergeLogService {
 	
-	private final ParticipantMergeDataLogDao dao;
+	private final ParticipantMergeLogDao dao;
 	
 	@Autowired
-	public ParticipantMergeDataLogServiceImpl(ParticipantMergeDataLogDao dao) {
+	public ParticipantMergeLogServiceImpl(ParticipantMergeLogDao dao) {
 		this.dao = dao;
 	}
 	
 	@Override
-	public ParticipantMergeDataLog save(ParticipantMergeDataLog log) {
+	public ParticipantMergeLog save(ParticipantMergeLog log) {
 		try {
 			log.setSerializedMergedData(Context.getSerializationService().serialize(log.getParticipantMergeLogData(),
 			    SimpleXStreamSerializer.class));
