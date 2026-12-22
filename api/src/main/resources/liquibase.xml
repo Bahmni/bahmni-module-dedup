@@ -144,7 +144,7 @@
             <column name="status" type="VARCHAR(20)">
                 <constraints nullable="false"/>
             </column>
-            <column name="info" type="LONGTEXT"/>
+            <column name="info" type="TEXT"/>
         </createTable>
         <addForeignKeyConstraint
                 baseTableName="merge_transaction_detail_log"
@@ -177,7 +177,7 @@
             <column name="loser_person_id" type="INT">
                 <constraints nullable="false"/>
             </column>
-            <column name="merged_data" type="LONGTEXT">
+            <column name="merged_data" type="TEXT">
                 <constraints nullable="false"/>
             </column>
             <column name="creator" type="INT">
