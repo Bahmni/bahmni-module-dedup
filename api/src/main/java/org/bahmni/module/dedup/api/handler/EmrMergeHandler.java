@@ -8,7 +8,9 @@
  */
 package org.bahmni.module.dedup.api.handler;
 
+import org.apache.commons.lang3.StringUtils;
 import org.bahmni.module.dedup.api.constants.MergeConstants;
+import org.bahmni.module.dedup.api.context.ModuleContext;
 import org.bahmni.module.dedup.api.service.PatientMergeService;
 import org.bahmni.module.dedup.api.spi.MergeHandlerContext;
 import org.bahmni.module.dedup.api.spi.PatientMergeHandler;
@@ -18,14 +20,21 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.Ordered;
 import org.springframework.stereotype.Component;
 
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
+
 @Component("bahmniEmrMergeHandler")
 public class EmrMergeHandler implements PatientMergeHandler {
 	
 	private final PatientMergeService patientMergeService;
 	
+	private final ModuleContext moduleContext;
+	
 	@Autowired
-	public EmrMergeHandler(PatientMergeService patientMergeService) {
+	public EmrMergeHandler(PatientMergeService patientMergeService, ModuleContext moduleContext) {
 		this.patientMergeService = patientMergeService;
+		this.moduleContext = moduleContext;
 	}
 	
 	@Override
@@ -36,13 +45,18 @@ public class EmrMergeHandler implements PatientMergeHandler {
 	@Override
 	public String merge(MergeHandlerContext context) {
 		try {
-			patientMergeService.mergePatients(context.getPreferred(), context.getNotPreferred(),
-			    MergeConstants.ATTRIBUTES_NOT_OVERRIDDEN);
+			patientMergeService.mergePatients(context.getPreferred(), context.getNotPreferred(), ignoredAttributes());
 		}
 		catch (SerializationException e) {
 			throw new APIException(String.format(MergeConstants.ERR_EMR_MERGE_NOT_RECORDED, e.getMessage()), e);
 		}
 		return MergeConstants.INFO_EMR_MERGE_COMPLETED;
+	}
+	
+	private List<String> ignoredAttributes() {
+		String configured = moduleContext.getPatientMergeConfig().get(MergeConstants.CONFIG_IGNORE_ATTRIBUTES);
+		return Arrays.stream(StringUtils.split(StringUtils.defaultString(configured), ',')).map(String::trim)
+		        .filter(StringUtils::isNotEmpty).collect(Collectors.toList());
 	}
 	
 	@Override

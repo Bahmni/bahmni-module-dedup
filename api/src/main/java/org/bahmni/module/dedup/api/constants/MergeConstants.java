@@ -8,10 +8,6 @@
  */
 package org.bahmni.module.dedup.api.constants;
 
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.List;
-
 public final class MergeConstants {
 	
 	private MergeConstants() {
@@ -21,8 +17,11 @@ public final class MergeConstants {
 	
 	public static final String SYSTEM_EMR = "emr";
 	
-	public static final List<String> ATTRIBUTES_NOT_OVERRIDDEN = Collections
-	        .unmodifiableList(Arrays.asList("phoneNumber", "email"));
+	public static final String GP_PATIENT_MERGE_CONFIG = "patientMerge.config";
+	
+	public static final String CONFIG_IGNORE_ATTRIBUTES = "ignoreAttributes";
+	
+	public static final String ERR_MERGE_CONFIG_INVALID = "The global property '%s' must be a JSON object of strings";
 	
 	public static final String INFO_EMR_MERGE_COMPLETED = "emr merge completed";
 	

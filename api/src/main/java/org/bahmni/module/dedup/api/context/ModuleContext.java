@@ -10,9 +10,13 @@ package org.bahmni.module.dedup.api.context;
 
 import org.openmrs.User;
 
+import java.util.Map;
+
 public interface ModuleContext {
 	
 	User getAuthenticatedUser();
 	
 	boolean hasPrivilege(String privilege);
+	
+	Map<String, String> getPatientMergeConfig();
 }

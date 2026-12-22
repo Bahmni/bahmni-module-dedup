@@ -9,6 +9,7 @@
 package org.bahmni.module.dedup.api.handler;
 
 import org.bahmni.module.dedup.api.constants.MergeConstants;
+import org.bahmni.module.dedup.api.context.ModuleContext;
 import org.bahmni.module.dedup.api.service.PatientMergeService;
 import org.bahmni.module.dedup.api.service.impl.TestPatientMergeParticipant;
 import org.bahmni.module.dedup.api.spi.MergeHandlerContext;
@@ -26,6 +27,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.Ordered;
 
 import java.lang.reflect.Field;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -37,6 +40,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class EmrMergeHandlerTest extends BaseModuleContextSensitiveTest {
 	
@@ -97,11 +101,42 @@ class EmrMergeHandlerTest extends BaseModuleContextSensitiveTest {
 		doThrow(new SerializationException("cannot serialize")).when(service).mergePatients(any(Patient.class),
 		    any(Patient.class), anyList());
 		
-		APIException thrown = assertThrows(APIException.class,
-		    () -> new EmrMergeHandler(service).merge(new MergeHandlerContext(preferred, notPreferred, "tx-1", new User())));
+		APIException thrown = assertThrows(APIException.class, () -> new EmrMergeHandler(service, moduleContextWith(null))
+		        .merge(new MergeHandlerContext(preferred, notPreferred, "tx-1", new User())));
 		
 		assertTrue(thrown.getMessage().contains("cannot serialize"));
-		verify(service).mergePatients(preferred, notPreferred, MergeConstants.ATTRIBUTES_NOT_OVERRIDDEN);
 		assertSame(SerializationException.class, thrown.getCause().getClass());
+	}
+	
+	@Test
+	void merge_shouldKeepTheConfiguredAttributesOfTheRetainedPatient() throws Exception {
+		PatientMergeService service = mock(PatientMergeService.class);
+		Patient preferred = new Patient(1);
+		Patient notPreferred = new Patient(2);
+		
+		new EmrMergeHandler(service, moduleContextWith(" phoneNumber, email ,,"))
+		        .merge(new MergeHandlerContext(preferred, notPreferred, "tx-1", new User()));
+		
+		verify(service).mergePatients(preferred, notPreferred, Arrays.asList("phoneNumber", "email"));
+	}
+	
+	@Test
+	void merge_shouldIgnoreNoAttributeWhenNothingIsConfigured() throws Exception {
+		PatientMergeService service = mock(PatientMergeService.class);
+		Patient preferred = new Patient(1);
+		Patient notPreferred = new Patient(2);
+		
+		new EmrMergeHandler(service, moduleContextWith(null))
+		        .merge(new MergeHandlerContext(preferred, notPreferred, "tx-1", new User()));
+		
+		verify(service).mergePatients(preferred, notPreferred, Collections.emptyList());
+	}
+	
+	private static ModuleContext moduleContextWith(String ignoreAttributes) {
+		ModuleContext moduleContext = mock(ModuleContext.class);
+		Map<String, String> config = ignoreAttributes == null ? Collections.emptyMap()
+		        : Collections.singletonMap(MergeConstants.CONFIG_IGNORE_ATTRIBUTES, ignoreAttributes);
+		when(moduleContext.getPatientMergeConfig()).thenReturn(config);
+		return moduleContext;
 	}
 }

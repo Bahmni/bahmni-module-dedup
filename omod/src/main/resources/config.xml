@@ -50,5 +50,12 @@
         <defaultValue>org.bahmni.module.dedup.api.model.ParticipantMergeLogData</defaultValue>
         <description>Types of this module the OpenMRS XStream serializer may (de)serialize</description>
     </globalProperty>
+    <globalProperty>
+        <property>patientMerge.config</property>
+        <defaultValue></defaultValue>
+        <description>Patient merge settings as a JSON object of strings. "ignoreAttributes" is a comma separated list
+            of person attribute type names whose value on the retained patient is kept, for example
+            {"ignoreAttributes": "phoneNumber,email"}</description>
+    </globalProperty>
 
 </module>
