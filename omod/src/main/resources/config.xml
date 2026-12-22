@@ -35,6 +35,27 @@
     <!-- Hibernate mapping files -->
     <mappingFiles>
         PatientDuplicateSuppression.hbm.xml
-    </mappingFiles>
+        MergeTransactionLog.hbm.xml
+        MergeTransactionDetailLog.hbm.xml
+        ParticipantMergeLog.hbm.xml
+     </mappingFiles>
+
+    <privilege>
+        <name>Merge Patients</name>
+        <description>Able to merge one patient record into another through the merge orchestrator</description>
+    </privilege>
+    <!-- The XStream serializer only reads/writes whitelisted types; this one is stored in participant_merge_log -->
+    <globalProperty>
+        <property>dedup.serializer.whitelist.types</property>
+        <defaultValue>org.bahmni.module.dedup.api.model.ParticipantMergeLogData</defaultValue>
+        <description>Types of this module the OpenMRS XStream serializer may (de)serialize</description>
+    </globalProperty>
+    <globalProperty>
+        <property>patientMerge.config</property>
+        <defaultValue></defaultValue>
+        <description>Patient merge settings as a JSON object of strings. "ignoreAttributes" is a comma separated list
+            of person attribute type names whose value on the retained patient is kept, for example
+            {"ignoreAttributes": "phoneNumber,email"}</description>
+    </globalProperty>
 
 </module>

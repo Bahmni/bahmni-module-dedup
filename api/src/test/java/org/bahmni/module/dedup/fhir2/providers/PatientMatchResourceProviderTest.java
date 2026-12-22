@@ -9,6 +9,15 @@
 package org.bahmni.module.dedup.fhir2.providers;
 
 import ca.uhn.fhir.context.FhirContext;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasSize;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+
+import java.util.Collections;
+
 import ca.uhn.fhir.rest.api.server.RequestDetails;
 import ca.uhn.fhir.rest.server.exceptions.InvalidRequestException;
 import org.bahmni.module.dedup.api.service.PatientMatchService;
@@ -20,30 +29,25 @@ import org.hl7.fhir.r4.model.Parameters;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.StringType;
 import org.hl7.fhir.r4.model.Type;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.MockitoAnnotations;
 
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.instanceOf;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
-@RunWith(MockitoJUnitRunner.Silent.class)
+//@RunWith(MockitoJUnitRunner.Silent.class)
 public class PatientMatchResourceProviderTest {
+	//class PatientMatchResourceProviderTest {
 	
 	@Mock
 	private PatientMatchService matchService;
@@ -53,14 +57,22 @@ public class PatientMatchResourceProviderTest {
 	
 	private PatientMatchResourceProvider provider;
 	
-	@Before
-	public void setUp() {
+	private AutoCloseable mocks;
+	
+	@BeforeEach
+	void setUp() {
+		mocks = MockitoAnnotations.openMocks(this);
 		when(requestDetails.getFhirServerBase()).thenReturn("http://localhost/openmrs/ws/fhir2/R4");
 		provider = new PatientMatchResourceProvider(matchService);
 	}
 	
+	@AfterEach
+	void tearDown() throws Exception {
+		mocks.close();
+	}
+	
 	@Test
-	public void shouldReturnSearchsetBundleWithMatchingPatients() {
+	void shouldReturnSearchsetBundleWithMatchingPatients() {
 		Patient request = patient("Sasirekha", "P");
 		request.setGender(Enumerations.AdministrativeGender.FEMALE);
 		request.setBirthDateElement(new DateType("2002-02-11"));
@@ -79,7 +91,7 @@ public class PatientMatchResourceProviderTest {
 	}
 	
 	@Test
-	public void shouldReturnEmptyBundleWhenNoMatches() {
+	void shouldReturnEmptyBundleWhenNoMatches() {
 		when(matchService.findMatches(any())).thenReturn(Collections.emptyList());
 		
 		Bundle bundle = provider.match(patient("Nobody", "Here"), requestDetails);
@@ -88,13 +100,13 @@ public class PatientMatchResourceProviderTest {
 		assertThat(bundle.getEntry(), hasSize(0));
 	}
 	
-	@Test(expected = InvalidRequestException.class)
-	public void shouldRejectMissingResource() {
-		provider.match(null, requestDetails);
+	@Test
+	void shouldRejectMissingResource() {
+		assertThrows(InvalidRequestException.class, () -> provider.match(null, requestDetails));
 	}
 	
 	@Test
-	public void shouldDeclareResourceTypeAsPatient() {
+	void shouldDeclareResourceTypeAsPatient() {
 		assertThat(provider.getResourceType().equals(Patient.class), equalTo(true));
 	}
 	
