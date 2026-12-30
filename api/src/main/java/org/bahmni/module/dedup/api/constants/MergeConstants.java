@@ -17,9 +17,13 @@ public final class MergeConstants {
 	
 	public static final String SYSTEM_EMR = "emr";
 	
+	public static final String SYSTEM_VALIDATION = "validation";
+	
 	public static final String GP_PATIENT_MERGE_CONFIG = "patientMerge.config";
 	
 	public static final String CONFIG_IGNORE_ATTRIBUTES = "ignoreAttributes";
+	
+	public static final String CONFIG_CANNOT_HAVE_SAME_TYPE_ACTIVE_ORDERS = "cannotHaveSameTypeActiveOrders";
 	
 	public static final String ERR_MERGE_CONFIG_INVALID = "The global property '%s' must be a JSON object of strings";
 	

@@ -32,6 +32,7 @@ import java.util.Collections;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -81,7 +82,7 @@ class EmrMergeHandlerTest extends BaseModuleContextSensitiveTest {
 		assertEquals("emr merge completed", info);
 		assertTrue(Context.getPersonService().getPerson(2).getVoided());
 		Map<String, Integer> history = participant.invocationHistory();
-		assertEquals(1, history.get("validateMerge"));
+		assertNull(history.get("validateMerge"));
 		assertEquals(1, history.get("beforeCoreMerge"));
 		assertEquals(1, history.get("onCoreMerged"));
 	}

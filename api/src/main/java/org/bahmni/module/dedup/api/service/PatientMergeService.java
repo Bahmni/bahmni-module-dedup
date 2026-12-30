@@ -20,6 +20,10 @@ public interface PatientMergeService {
 	
 	@PreAuthorize("hasPermission(#preferred, '" + PrivilegeConstants.EDIT_PATIENTS + "') and hasPermission(#notPreferred, '"
 	        + PrivilegeConstants.EDIT_PATIENTS + "')")
+	void validateMerge(Patient preferred, Patient notPreferred) throws APIException;
+	
+	@PreAuthorize("hasPermission(#preferred, '" + PrivilegeConstants.EDIT_PATIENTS + "') and hasPermission(#notPreferred, '"
+	        + PrivilegeConstants.EDIT_PATIENTS + "')")
 	void mergePatients(Patient preferred, Patient notPreferred) throws APIException, SerializationException;
 	
 	@PreAuthorize("hasPermission(#preferred, '" + PrivilegeConstants.EDIT_PATIENTS + "') and hasPermission(#notPreferred, '"
