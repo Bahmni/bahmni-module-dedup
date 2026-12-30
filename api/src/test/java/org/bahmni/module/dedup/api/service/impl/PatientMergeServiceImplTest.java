@@ -8,6 +8,8 @@
  */
 package org.bahmni.module.dedup.api.service.impl;
 
+import org.openmrs.GlobalProperty;
+import org.bahmni.module.dedup.api.constants.MergeConstants;
 import org.bahmni.module.dedup.api.service.PatientMergeService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -125,10 +127,12 @@ class PatientMergeServiceImplTest extends BaseModuleContextSensitiveTest {
 		
 		Patient notPreferred = patientService.getPatient(2);
 		voidOrders(Collections.singleton(notPreferred));
+		patientMergeService.validateMerge(patientService.getPatient(6), notPreferred);
 		patientMergeService.mergePatients(patientService.getPatient(6), notPreferred);
 		assertTrue(Context.getPersonService().getPerson(2).getVoided());
 		
 		Map<String, Integer> invocationHistory = patientMergeParticipant.invocationHistory();
+		// validation runs once, in validateMerge(); mergePatients() does not repeat it
 		assertEquals(1, invocationHistory.get("validateMerge"));
 		assertEquals(1, invocationHistory.get("beforeCoreMerge"));
 		assertEquals(1, invocationHistory.get("onCoreMerged"));
@@ -140,8 +144,16 @@ class PatientMergeServiceImplTest extends BaseModuleContextSensitiveTest {
 		assertThrows(APIException.class, () -> patientMergeService.mergePatients(patient, patient));
 	}
 	
+	private static final String SAME_TYPE_CHECK_ENABLED = "{\"cannotHaveSameTypeActiveOrders\":\"true\"}";
+	
+	private void setMergeConfig(String json) {
+		Context.getAdministrationService()
+		        .saveGlobalProperty(new GlobalProperty(MergeConstants.GP_PATIENT_MERGE_CONFIG, json));
+	}
+	
 	@Test
-	void mergePatients_shouldFailIfMultiplePatientsHaveActiveOrderOfSameType() {
+	void validateMerge_shouldFailIfMultiplePatientsHaveActiveOrderOfSameTypeWhenConfigured() {
+		setMergeConfig(SAME_TYPE_CHECK_ENABLED);
 		String message = Context.getMessageSourceService().getMessage("Patient.merge.cannotHaveSameTypeActiveOrders",
 		    new Object[] { "2", "7", "Drug order" }, Context.getLocale());
 		Patient preferredPatient = Context.getPatientService().getPatient(2);
@@ -152,12 +164,13 @@ class PatientMergeServiceImplTest extends BaseModuleContextSensitiveTest {
 		assertTrue(hasActiveOrderOfType(notPreferredPatient, "Drug order"),
 		    "Test pre-request: No Active Drug order in " + notPreferredPatient);
 		APIException exception = assertThrows(APIException.class,
-		    () -> patientMergeService.mergePatients(preferredPatient, notPreferredPatient));
+		    () -> patientMergeService.validateMerge(preferredPatient, notPreferredPatient));
 		assertThat(exception.getMessage(), is(message));
 	}
 	
 	@Test
-	void mergePatients_shouldNotFailIfOnePatientHasActiveOrder() {
+	void validateMerge_shouldNotFailIfOnePatientHasActiveOrderWhenConfigured() {
+		setMergeConfig(SAME_TYPE_CHECK_ENABLED);
 		Patient preferredPatient = Context.getPatientService().getPatient(2);
 		Patient notPreferredPatient = Context.getPatientService().getPatient(7);
 		voidOrders(Collections.singleton(notPreferredPatient));
@@ -166,11 +179,12 @@ class PatientMergeServiceImplTest extends BaseModuleContextSensitiveTest {
 		    "Test pre-request: No Active Drug order in " + preferredPatient);
 		assertFalse(hasActiveOrderOfType(notPreferredPatient, "Drug order"),
 		    "Test pre-request: At least one Active Drug order in " + notPreferredPatient);
-		assertDoesNotThrow(() -> patientMergeService.mergePatients(preferredPatient, notPreferredPatient));
+		assertDoesNotThrow(() -> patientMergeService.validateMerge(preferredPatient, notPreferredPatient));
 	}
 	
 	@Test
-	void mergePatients_shouldNotFailIfMultiplePatientsHaveActiveOrderOfDifferentTypes() {
+	void validateMerge_shouldNotFailIfActiveOrdersAreOfDifferentTypesWhenConfigured() {
+		setMergeConfig(SAME_TYPE_CHECK_ENABLED);
 		Patient preferredPatient = Context.getPatientService().getPatient(2);
 		Patient notPreferredPatient = Context.getPatientService().getPatient(7);
 		OrderType drugOrder = Context.getOrderService().getOrderTypeByName("Drug order");
@@ -180,11 +194,40 @@ class PatientMergeServiceImplTest extends BaseModuleContextSensitiveTest {
 		    "Test pre-request: No Active Drug order in " + preferredPatient);
 		assertTrue(hasActiveOrderOfType(preferredPatient, "Test order"),
 		    "Test pre-request: At least one Active Test order in " + preferredPatient);
-		
 		assertTrue(hasActiveOrderOfType(notPreferredPatient, "Drug order"),
 		    "Test pre-request: At least one Active Drug order in " + notPreferredPatient);
 		assertFalse(hasActiveOrderOfType(notPreferredPatient, "Test order"),
 		    "Test pre-request: No Active Test order in " + notPreferredPatient);
+		assertDoesNotThrow(() -> patientMergeService.validateMerge(preferredPatient, notPreferredPatient));
+	}
+	
+	@Test
+	void validateMerge_shouldNotCheckOrderTypesWhenTheConfigKeyIsAbsent() {
+		Patient preferredPatient = Context.getPatientService().getPatient(2);
+		Patient notPreferredPatient = Context.getPatientService().getPatient(7);
+		
+		assertTrue(hasActiveOrderOfType(preferredPatient, "Drug order"));
+		assertTrue(hasActiveOrderOfType(notPreferredPatient, "Drug order"));
+		assertDoesNotThrow(() -> patientMergeService.validateMerge(preferredPatient, notPreferredPatient));
+	}
+	
+	@Test
+	void validateMerge_shouldNotCheckOrderTypesWhenTheConfigKeyIsNotTrue() {
+		setMergeConfig("{\"cannotHaveSameTypeActiveOrders\":\"false\"}");
+		Patient preferredPatient = Context.getPatientService().getPatient(2);
+		Patient notPreferredPatient = Context.getPatientService().getPatient(7);
+		
+		assertDoesNotThrow(() -> patientMergeService.validateMerge(preferredPatient, notPreferredPatient));
+	}
+	
+	@Test
+	void mergePatients_shouldNotRepeatTheOrderValidation() {
+		setMergeConfig(SAME_TYPE_CHECK_ENABLED);
+		Patient preferredPatient = Context.getPatientService().getPatient(2);
+		Patient notPreferredPatient = Context.getPatientService().getPatient(7);
+		
+		assertThrows(APIException.class, () -> patientMergeService.validateMerge(preferredPatient, notPreferredPatient));
+		// the orchestrator validates before calling the EMR handler; the merge itself no longer blocks
 		assertDoesNotThrow(() -> patientMergeService.mergePatients(preferredPatient, notPreferredPatient));
 	}
 	
@@ -1181,7 +1224,6 @@ class PatientMergeServiceImplTest extends BaseModuleContextSensitiveTest {
 		        .savedParticipantData(sessionFactory);
 		assertEquals(1, logs.size());
 		Map<String, List<String>> expected = new LinkedHashMap<>();
-		expected.put("validate", Collections.singletonList("v1"));
 		expected.put("before", Arrays.asList("b1", "b2"));
 		expected.put("core", Collections.singletonList("c1"));
 		assertEquals(expected, logs.get(0).getParticipantData().get("TestPatientMergeParticipant"));

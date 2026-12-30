@@ -50,6 +50,14 @@ class ModuleContextImplTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
+	void getPatientMergeConfig_shouldReadTheSameTypeActiveOrdersSwitch() {
+		setConfig("{\"cannotHaveSameTypeActiveOrders\": \"true\"}");
+		
+		assertEquals("true",
+		    moduleContext.getPatientMergeConfig().get(MergeConstants.CONFIG_CANNOT_HAVE_SAME_TYPE_ACTIVE_ORDERS));
+	}
+	
+	@Test
 	void getPatientMergeConfig_shouldRejectJsonThatIsNotAnObjectOfStrings() {
 		setConfig("not json");
 		assertThrows(APIException.class, moduleContext::getPatientMergeConfig);

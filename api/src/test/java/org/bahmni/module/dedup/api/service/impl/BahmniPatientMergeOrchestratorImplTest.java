@@ -19,6 +19,7 @@ import org.bahmni.module.dedup.api.dao.MergeTransactionLogDao;
 import org.bahmni.module.dedup.api.model.MergeStepStatus;
 import org.bahmni.module.dedup.api.model.MergeTransactionLog;
 import org.bahmni.module.dedup.api.service.BahmniPatientMergeOrchestrator;
+import org.bahmni.module.dedup.api.service.PatientMergeService;
 import org.bahmni.module.dedup.api.spi.MergeHandlerContext;
 import org.bahmni.module.dedup.api.spi.PatientMergeHandler;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +32,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.openmrs.Patient;
 import org.openmrs.User;
+import org.openmrs.api.APIException;
 import org.openmrs.api.PatientService;
 
 import java.util.ArrayList;
@@ -43,6 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -68,6 +71,9 @@ class BahmniPatientMergeOrchestratorImplTest {
 	
 	@Mock
 	private ModuleContext moduleContext;
+	
+	@Mock
+	private PatientMergeService patientMergeService;
 	
 	private Patient retained;
 	
@@ -106,8 +112,9 @@ class BahmniPatientMergeOrchestratorImplTest {
 		
 		assertSame(transaction, result);
 		assertEquals(Arrays.asList("online-appointment", "emr"), callOrder);
-		InOrder inOrder = inOrder(dao);
+		InOrder inOrder = inOrder(dao, patientMergeService);
 		inOrder.verify(dao).create(registrar, retained, merged);
+		inOrder.verify(patientMergeService).validateMerge(retained, merged);
 		inOrder.verify(dao).recordHandlerResult(TRANSACTION_UUID, "online-appointment", MergeStepStatus.SUCCESS,
 		    "online-appointment ok");
 		inOrder.verify(dao).markInProgress(TRANSACTION_UUID);
@@ -254,6 +261,44 @@ class BahmniPatientMergeOrchestratorImplTest {
 	}
 	
 	@Test
+	void merge_shouldFailWithBadRequestBeforeAnyHandlerWhenValidationFails() {
+		RecordingHandler first = new RecordingHandler("online-appointment", 0, null);
+		RecordingHandler last = new RecordingHandler("emr", 100, null);
+		doThrow(new APIException("both have an active order for 'Chest X-Ray'")).when(patientMergeService)
+		        .validateMerge(retained, merged);
+		
+		InvalidRequestException thrown = assertThrows(InvalidRequestException.class,
+		    () -> orchestrator(first, last).merge(RETAINED_UUID, MERGED_UUID));
+		
+		assertEquals("both have an active order for 'Chest X-Ray'", thrown.getMessage());
+		assertTrue(callOrder.isEmpty(), "no handler may run");
+		InOrder inOrder = inOrder(dao);
+		inOrder.verify(dao).create(registrar, retained, merged);
+		inOrder.verify(dao).recordHandlerResult(TRANSACTION_UUID, MergeConstants.SYSTEM_VALIDATION, MergeStepStatus.FAILED,
+		    "both have an active order for 'Chest X-Ray'");
+		inOrder.verify(dao).markFailed(TRANSACTION_UUID);
+		verify(dao, never()).markInProgress(anyString());
+		verify(dao, never()).markCompleted(anyString());
+	}
+	
+	@Test
+	void merge_shouldLogTheExceptionClassWhenValidationFailsWithoutAMessage() {
+		doThrow(new IllegalStateException()).when(patientMergeService).validateMerge(retained, merged);
+		
+		assertThrows(InvalidRequestException.class, () -> orchestrator().merge(RETAINED_UUID, MERGED_UUID));
+		
+		verify(dao).recordHandlerResult(TRANSACTION_UUID, MergeConstants.SYSTEM_VALIDATION, MergeStepStatus.FAILED,
+		    IllegalStateException.class.getName());
+	}
+	
+	@Test
+	void merge_shouldNotValidateWhenARequestPrecheckFails() {
+		assertThrows(InvalidRequestException.class, () -> orchestrator().merge(RETAINED_UUID, RETAINED_UUID));
+		
+		verifyNoInteractions(patientMergeService);
+	}
+	
+	@Test
 	void merge_shouldCompleteWhenThereAreNoHandlers() {
 		orchestrator().merge(RETAINED_UUID, MERGED_UUID);
 		
@@ -262,7 +307,8 @@ class BahmniPatientMergeOrchestratorImplTest {
 	}
 	
 	private BahmniPatientMergeOrchestrator orchestrator(PatientMergeHandler... handlers) {
-		return new BahmniPatientMergeOrchestratorImpl(patientService, dao, moduleContext, Arrays.asList(handlers));
+		return new BahmniPatientMergeOrchestratorImpl(patientService, dao, moduleContext, patientMergeService,
+		        Arrays.asList(handlers));
 	}
 	
 	private static Patient patient(int id, String uuid) {

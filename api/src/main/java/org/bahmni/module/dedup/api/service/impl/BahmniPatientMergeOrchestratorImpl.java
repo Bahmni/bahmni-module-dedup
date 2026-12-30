@@ -22,6 +22,7 @@ import org.bahmni.module.dedup.api.dao.MergeTransactionLogDao;
 import org.bahmni.module.dedup.api.model.MergeStepStatus;
 import org.bahmni.module.dedup.api.model.MergeTransactionLog;
 import org.bahmni.module.dedup.api.service.BahmniPatientMergeOrchestrator;
+import org.bahmni.module.dedup.api.service.PatientMergeService;
 import org.bahmni.module.dedup.api.spi.MergeHandlerContext;
 import org.bahmni.module.dedup.api.spi.PatientMergeHandler;
 import org.openmrs.Patient;
@@ -46,12 +47,15 @@ public class BahmniPatientMergeOrchestratorImpl implements BahmniPatientMergeOrc
 	
 	private final ModuleContext moduleContext;
 	
+	private final PatientMergeService patientMergeService;
+	
 	private final List<PatientMergeHandler> handlers;
 	
 	@Autowired
 	public BahmniPatientMergeOrchestratorImpl(PatientService patientService, MergeTransactionLogDao mergeTransactionLogDao,
-	    ModuleContext moduleContext, List<PatientMergeHandler> handlers) {
+	    ModuleContext moduleContext, PatientMergeService patientMergeService, List<PatientMergeHandler> handlers) {
 		this.patientService = patientService;
+		this.patientMergeService = patientMergeService;
 		this.mergeTransactionLogDao = mergeTransactionLogDao;
 		this.moduleContext = moduleContext;
 		this.handlers = handlers.stream().sorted(Comparator.comparingInt(Ordered::getOrder)).collect(Collectors.toList());
@@ -77,9 +81,24 @@ public class BahmniPatientMergeOrchestratorImpl implements BahmniPatientMergeOrc
 		String transactionId = transaction.getUuid();
 		MergeHandlerContext context = new MergeHandlerContext(retained, merged, transactionId, requester);
 		
+		validateBeforeMerging(transactionId, retained, merged);
 		mergePatientsAcrossSystems(transactionId, context);
 		mergeTransactionLogDao.markCompleted(transactionId);
 		return mergeTransactionLogDao.getByUuid(transactionId);
+	}
+	
+	private void validateBeforeMerging(String transactionId, Patient retained, Patient merged) {
+		try {
+			patientMergeService.validateMerge(retained, merged);
+		}
+		catch (RuntimeException e) {
+			String reason = e.getMessage() == null ? e.getClass().getName() : e.getMessage();
+			log.warn("Merge " + transactionId + " rejected by validation: " + reason);
+			mergeTransactionLogDao.recordHandlerResult(transactionId, MergeConstants.SYSTEM_VALIDATION,
+			    MergeStepStatus.FAILED, reason);
+			mergeTransactionLogDao.markFailed(transactionId);
+			throw new InvalidRequestException(reason, e);
+		}
 	}
 	
 	private void mergePatientsAcrossSystems(String transactionId, MergeHandlerContext context) {

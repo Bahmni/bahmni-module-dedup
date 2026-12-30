@@ -10,6 +10,8 @@ package org.bahmni.module.dedup.api.service.impl;
 
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import org.bahmni.module.dedup.api.constants.MergeConstants;
+import org.bahmni.module.dedup.api.context.ModuleContext;
 import org.bahmni.module.dedup.api.model.ParticipantMergeLog;
 import org.bahmni.module.dedup.api.model.ParticipantMergeLogData;
 import org.bahmni.module.dedup.api.service.ParticipantMergeLogService;
@@ -73,13 +75,34 @@ public class PatientMergeServiceImpl implements PatientMergeService {
 	
 	private final ParticipantMergeLogService participantMergeLogService;
 	
+	private final ModuleContext moduleContext;
+	
 	@Autowired
 	public PatientMergeServiceImpl(PatientService patientService, PersonService personService,
-	    List<PatientMergeParticipant> mergeParticipants, ParticipantMergeLogService participantMergeLogService) {
+	    List<PatientMergeParticipant> mergeParticipants, ParticipantMergeLogService participantMergeLogService,
+	    ModuleContext moduleContext) {
 		this.patientService = patientService;
 		this.personService = personService;
 		this.mergeParticipants = mergeParticipants;
 		this.participantMergeLogService = participantMergeLogService;
+		this.moduleContext = moduleContext;
+	}
+	
+	@Override
+	@Transactional(readOnly = true)
+	public void validateMerge(Patient preferred, Patient notPreferred) throws APIException {
+		if (preferred.getPatientId().equals(notPreferred.getPatientId())) {
+			throw new APIException("Patient.merge.cancelled", new Object[] { preferred.getPatientId() });
+		}
+		if (isSameTypeActiveOrderCheckEnabled()) {
+			requireNoActiveOrderOfSameType(preferred, notPreferred);
+		}
+		
+		Map<PatientMergeParticipant, PatientMergeContext> contexts = new LinkedHashMap<>();
+		for (PatientMergeParticipant participant : mergeParticipants) {
+			contexts.put(participant, new PatientMergeContext(preferred, notPreferred));
+		}
+		invokeParticipantValidation(contexts);
 	}
 	
 	@Override
@@ -96,7 +119,6 @@ public class PatientMergeServiceImpl implements PatientMergeService {
 			log.debug("Merge operation cancelled: Cannot merge user" + preferred.getPatientId() + " to self");
 			throw new APIException("Patient.merge.cancelled", new Object[] { preferred.getPatientId() });
 		}
-		requireNoActiveOrderOfSameType(preferred, notPreferred);
 		PersonMergeLogData mergedData = new PersonMergeLogData();
 		
 		Map<PatientMergeParticipant, PatientMergeContext> contexts = new LinkedHashMap<>();
@@ -104,7 +126,6 @@ public class PatientMergeServiceImpl implements PatientMergeService {
 			contexts.put(participant, new PatientMergeContext(preferred, notPreferred));
 		}
 		
-		invokeParticipantValidation(contexts);
 		invokeParticipantPreMerge(contexts);
 		
 		mergeVisits(preferred, notPreferred, mergedData);
@@ -525,6 +546,11 @@ public class PatientMergeServiceImpl implements PatientMergeService {
 				throw new APIException(message);
 			}
 		}));
+	}
+	
+	private boolean isSameTypeActiveOrderCheckEnabled() {
+		return Boolean.parseBoolean(
+		    moduleContext.getPatientMergeConfig().get(MergeConstants.CONFIG_CANNOT_HAVE_SAME_TYPE_ACTIVE_ORDERS));
 	}
 	
 	//Additional methods here
